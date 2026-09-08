@@ -1,26 +1,95 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #07080c;
+  --background-raised: #0c0e14;
+  --foreground: #ece6d8;
+  --foreground-dim: #a8a296;
+  --foreground-faint: #7d7c77;
+  --hairline: rgba(236, 230, 216, 0.14);
+  --hairline-strong: rgba(236, 230, 216, 0.26);
+  --accent: #d8a869;
+
+  /* Epoch colours: mirror src/data/epochs.ts (the authoritative source),
+     muted, cool-to-warm as the horizon approaches the present. */
+  --epoch-deep: #5b6b8a;
+  --epoch-sapiens: #6f7f9e;
+  --epoch-symbolic: #8b7f6a;
+  --epoch-neolithic: #a08a5a;
+  --epoch-antiquity: #b8925a;
+  --epoch-common: #d6a86a;
+
+  /* Detail-mode event highlight palette (up to 6 selections, 2 spares).
+     Golden-angle hue walk (see palette.ts) so any prefix of selections
+     stays well spread, clear of every epoch colour above and of itself. */
+  --palette-0: #cd707f;
+  --palette-1: #70cd7b;
+  --palette-2: #9670cd;
+  --palette-3: #c5cd70;
+  --palette-4: #70cdcd;
+  --palette-5: #cd70b1;
+  --palette-6: #96cd70;
+  --palette-7: #7f70cd;
+
+  --measure: 720px;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
+  --font-serif: var(--font-serif-display);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: dark;
 }
 
 body {
   background: var(--background);
+  background-image: radial-gradient(
+    ellipse 80% 60% at 50% -10%,
+    rgba(216, 168, 105, 0.06),
+    transparent 60%
+  );
+  background-repeat: no-repeat;
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* One reading measure per page, set on the page container only. */
+.page-measure {
+  max-width: var(--measure);
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+}
+
+.font-display {
+  font-family: var(--font-serif-display), Georgia, serif;
+}
+
+.hairline {
+  border-color: var(--hairline);
+}
+
+a {
+  color: inherit;
+}
+
+::selection {
+  background: rgba(216, 168, 105, 0.25);
+}
+
+/* Visible keyboard-focus indicator everywhere, including on elements that
+   otherwise suppress the UA outline (e.g. the /sky search input/select). */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
 }

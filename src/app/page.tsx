@@ -1,69 +1,233 @@
-import Image from "next/image";
+import Link from "next/link";
+import { loadStarsNode } from "@/lib/stars.node";
+import { loadRegionsNode } from "@/lib/regions.node";
+import { arrivalsForDay, censusForEvent, epochRanges } from "@/lib/horizon";
+import { jdNowUTC } from "@/lib/time";
+import { estimateStarsInShell, estimateStarsWithin, formatCount } from "@/lib/census";
+import { EVENTS } from "@/data/events";
+import {
+  formatCensusLine,
+  formatDistance,
+  formatEventDate,
+  formatNumber,
+  formatUTCDate,
+  formatYear,
+} from "@/lib/format";
 
-export default function Home() {
+export const revalidate = 3600;
+
+const UPCOMING_WINDOW_DAYS = 14;
+const MAX_STARS_SHOWN = 20;
+
+/**
+ * Factual, date-dependent headline computed from today's actual arrivals
+ * (never from the "upcoming" fallback: the headline always describes
+ * whether a star's light lines up with an event *today*, even when the page
+ * below falls back to showing the next arrival date). Kept short (45
+ * characters or under) so it fits on one line at any normal screen width.
+ */
+function headlineFor(todayArrivals: ReturnType<typeof arrivalsForDay>): string {
+  if (todayArrivals.length === 0) {
+    return "No star gets new news from Earth today.";
+  }
+  const starCount = todayArrivals.reduce((sum, a) => sum + a.stars.length, 0);
+  const starWord = starCount === 1 ? "star" : "stars";
+  if (todayArrivals.length === 1) {
+    const yearLabel = formatYear(todayArrivals[0].event.year);
+    return `Light from ${yearLabel} reaches ${formatNumber(starCount)} ${starWord} today.`;
+  }
+  return `Light from ${formatNumber(todayArrivals.length)} moments reaches ${formatNumber(starCount)} ${starWord} today.`;
+}
+
+export default function HomePage() {
+  const stars = loadStarsNode();
+  const regions = loadRegionsNode();
+
+  const now = new Date();
+  const jdNow = jdNowUTC(now);
+
+  const todayArrivals = arrivalsForDay(stars, EVENTS, now);
+  const headline = headlineFor(todayArrivals);
+
+  let arrivals = todayArrivals;
+  let upcomingDate: Date | null = null;
+
+  if (arrivals.length === 0) {
+    for (let offset = 1; offset <= UPCOMING_WINDOW_DAYS; offset++) {
+      const d = new Date(now);
+      d.setUTCDate(d.getUTCDate() + offset);
+      const a = arrivalsForDay(stars, EVENTS, d);
+      if (a.length > 0) {
+        arrivals = a;
+        upcomingDate = d;
+        break;
+      }
+    }
+  }
+
+  const epochs = epochRanges(jdNow);
+
+  // Headline "awe" stats: how many stars Earth's light has really reached by
+  // now, at two fixed horizons — the start of written history, and the start
+  // of the Common Era (the live antiquity/common seam epochRanges() already
+  // computes, so it stays in sync with the ring the rest of the page shows).
+  const writtenRecordsEstimate = estimateStarsWithin(5000);
+  const commonEraLy = epochs.find((e) => e.key === "common")!.maxLy;
+  const commonEraEstimate = estimateStarsWithin(commonEraLy);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <main className="page-measure flex-1 py-12 pb-24">
+      <p className="font-display text-sm uppercase tracking-[0.15em] text-[color:var(--foreground-faint)] mb-3">
+        {formatUTCDate(now)}
+      </p>
+      <h1 className="font-display leading-tight mb-5 text-[clamp(1.75rem,4vw,2rem)]">
+        {headline}
+      </h1>
+      <p className="text-[color:var(--foreground-dim)] text-[15px] leading-relaxed mb-8">
+        A light-year is the distance light travels in one year. So a star 57 light-years away
+        is only now seeing what Earth looked like 57 years ago. Below: which stars are seeing a
+        historical event today, and what farther objects are seeing from deeper in our past.
+      </p>
+
+      <p className="font-display text-lg leading-relaxed mb-14 text-[color:var(--foreground)]">
+        Since the first written records, about 5,000 years ago, Earth&rsquo;s light has reached{" "}
+        {formatCount(writtenRecordsEstimate.estimate)} stars. Since the Common Era began, it has
+        reached {formatCount(commonEraEstimate.estimate)} stars.
+      </p>
+
+      <section className="mb-16">
+        <h2 className="font-display text-xl mb-1">
+          {upcomingDate ? "Upcoming" : "Arrivals today"}
+        </h2>
+        <p className="text-xs text-[color:var(--foreground-faint)] mb-4">
+          The catalog rounds each star&rsquo;s distance, so several stars often share the same
+          number. That is why some days list many stars and most days list none. More on{" "}
+          <Link href="/about" className="underline decoration-[color:var(--hairline-strong)]">
+            the method
+          </Link>
+          .
+        </p>
+        {upcomingDate && (
+          <p className="text-sm text-[color:var(--foreground-faint)] mb-6">
+            No star&rsquo;s light lines up with an event today. The next one does on{" "}
+            {formatUTCDate(upcomingDate)}.
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+        )}
+        {arrivals.length === 0 ? (
+          <p className="text-[color:var(--foreground-dim)] text-sm">
+            No arrivals in the next {UPCOMING_WINDOW_DAYS} days either. Gaps like this happen
+            often because the catalog only has exact distances for some stars. See{" "}
+            <Link href="/about" className="underline decoration-[color:var(--hairline-strong)]">
+              the method
+            </Link>{" "}
+            for why.
+          </p>
+        ) : (
+          <ul className="flex flex-col">
+            {arrivals.map(({ event, stars: starsInShell }) => {
+              const shown = starsInShell.slice(0, MAX_STARS_SHOWN);
+              const remaining = starsInShell.length - shown.length;
+              const census = censusForEvent(stars, event, jdNow);
+              return (
+                <li key={event.id} className="border-t hairline py-5">
+                  <div className="flex items-baseline justify-between gap-4 mb-1">
+                    <h3 className="font-display text-lg">{event.title}</h3>
+                    <span className="shrink-0 text-sm text-[color:var(--foreground-faint)] tabular-nums">
+                      {formatEventDate(event)}
+                    </span>
+                  </div>
+                  <p className="text-sm text-[color:var(--foreground-dim)] mb-2">{event.summary}</p>
+                  <p className="text-sm text-[color:var(--foreground-dim)] mb-3">
+                    {formatCensusLine(census.catalogCount, census.estimate)}
+                  </p>
+                  <ul className="flex flex-col gap-1.5 text-sm">
+                    {shown.map((s) => (
+                      <li key={s.index} className="flex items-baseline justify-between gap-4">
+                        <Link
+                          href={`/sky?mode=detail&e=${event.id}&star=${s.index}`}
+                          className="min-w-0 truncate hover:underline"
+                        >
+                          {s.name}
+                          {s.constellation && !s.name.endsWith(s.constellation) ? ` (${s.constellation})` : ""}
+                        </Link>
+                        <span className="shrink-0 text-[color:var(--foreground-faint)] tabular-nums">
+                          {formatDistance(s.distLy, s.distErrLy)}
+                          {s.spectralType ? ` · ${s.spectralType}` : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {remaining > 0 && (
+                    <p className="mt-2 text-xs text-[color:var(--foreground-faint)]">
+                      and {formatNumber(remaining)} more
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <p className="mt-6 text-sm text-[color:var(--foreground-faint)]">
+          <Link href="/next" className="underline decoration-[color:var(--hairline-strong)]">
+            See the next 30 days
+          </Link>
+        </p>
+      </section>
+
+      <section className="mb-16">
+        <h2 className="font-display text-xl mb-1">The horizon now</h2>
+        <p className="text-sm text-[color:var(--foreground-faint)] mb-6">
+          What each ring of the sky is seeing right now, out of Earth&rsquo;s past.
+        </p>
+        <ul className="flex flex-col">
+          {epochs.map((epoch) => {
+            const inRange = regions
+              .filter((r) => r.distLy >= epoch.minLy && r.distLy < epoch.maxLy)
+              .sort((a, b) => a.distLy - b.distLy)
+              .slice(0, 3);
+            const shellEstimate = estimateStarsInShell(epoch.minLy, epoch.maxLy);
+            const shellLine = formatCount(shellEstimate.estimate);
+            const shellSentence = `${shellLine.charAt(0).toUpperCase()}${shellLine.slice(1)} stars sit in this band.`;
+            return (
+              <li key={epoch.key} className="border-t hairline py-4">
+                <div className="flex items-baseline gap-2.5 mb-1.5">
+                  <span
+                    className="inline-block h-2 w-2 shrink-0 rounded-full"
+                    style={{ background: epoch.color }}
+                  />
+                  <h3 className="font-display text-base">{epoch.label}</h3>
+                  <span className="text-xs text-[color:var(--foreground-faint)] tabular-nums">
+                    {formatNumber(epoch.minLy)}-{formatNumber(epoch.maxLy)} ly
+                  </span>
+                </div>
+                <p className="text-sm text-[color:var(--foreground-dim)] leading-relaxed mb-1">
+                  {shellSentence}
+                </p>
+                <p className="text-sm text-[color:var(--foreground-dim)] leading-relaxed">
+                  {inRange.length > 0
+                    ? `${inRange
+                        .map((r) => {
+                          const base = `${r.name} is seeing light Earth sent out ${formatNumber(r.distLy)} years ago`;
+                          return r.starsEstimate != null ? `${base}, ${formatCount(r.starsEstimate)} stars` : base;
+                        })
+                        .join(". ")}. ${epoch.headline}`
+                    : epoch.headline}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <footer className="border-t hairline pt-6 text-sm text-[color:var(--foreground-faint)] leading-relaxed">
+        Star distances come straight from the catalog and are not exact. The catalog does not
+        give an error range for most stars, and the real error is almost certainly bigger than
+        one day&rsquo;s worth of light travel anyway.{" "}
+        <Link href="/about" className="underline decoration-[color:var(--hairline-strong)]">
+          Method, sources, and notes
+        </Link>
+        .
+      </footer>
+    </main>
   );
 }

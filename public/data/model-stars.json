@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "builtAt": "2026-09-08T03:14:22.163Z",
+  "n": 250000,
+  "label": "model, not real stars",
+  "description": "Synthetic positions drawn from the same Milky Way disk+bulge+halo+satellite density model as public/data/census.json (see docs/census-model.md for every constant's source), radially reweighted toward large distances so the outer rings render with a visible haze even though the real star catalog (stars.bin) is essentially complete only within ~326 ly (100 pc). This is a rendering aid, not a scientific catalog: do not treat any individual point as a real star.",
+  "weighting": {
+    "formula": "weight(r_ly) = max(0.02, sqrt(r_ly / 1000))",
+    "note": "Applied as an accept/reject step on each draw's heliocentric radius (accept with probability weight(r)/weight(1_000_000 ly)) after sampling the TRUE physical shape of each component exactly (closed-form inverse-CDF per component). The true spatial density falls off with distance; this weighting deliberately inverts that for the sake of a visible haze at large radii — it is a visualisation choice, not a physical one."
+  },
+  "components": [
+    {
+      "id": 0,
+      "name": "thin disk",
+      "n": 124783
+    },
+    {
+      "id": 1,
+      "name": "thick disk",
+      "n": 45158
+    },
+    {
+      "id": 2,
+      "name": "bulge",
+      "n": 46236
+    },
+    {
+      "id": 3,
+      "name": "halo",
+      "n": 3442
+    },
+    {
+      "id": 4,
+      "name": "LMC",
+      "n": 26169
+    },
+    {
+      "id": 5,
+      "name": "SMC",
+      "n": 3371
+    },
+    {
+      "id": 6,
+      "name": "other satellite (dwarf galaxy or globular cluster)",
+      "n": 841
+    }
+  ]
+}

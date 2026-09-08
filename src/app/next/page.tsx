@@ -1,0 +1,130 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { loadStarsNode } from "@/lib/stars.node";
+import { upcomingArrivals, nextArrivalPerEvent } from "@/lib/horizon";
+import { jdNowUTC } from "@/lib/time";
+import { EVENTS } from "@/data/events";
+import { formatNumber, formatYear } from "@/lib/format";
+import { DayGroup } from "@/components/next/DayGroup";
+import { NextTable } from "@/components/next/NextTable";
+
+export const revalidate = 3600;
+
+export const metadata: Metadata = {
+  title: "Up next - Light Horizon",
+  description:
+    "Which stars are about to start seeing a historical event, over the next 30 days and beyond.",
+};
+
+const WINDOW_DAYS = 30;
+
+/**
+ * The dynamic middle of the explanatory paragraph: a factual count sentence
+ * built from the actual 30-day window. Kept out of the h1 (which stays a
+ * short, fixed phrase) so a large star or event count can never make the
+ * headline wrap.
+ */
+function countSentenceFor(days: ReturnType<typeof upcomingArrivals>): string {
+  if (days.length === 0) {
+    return `No star's catalog distance lines up with an event in the next ${WINDOW_DAYS} days.`;
+  }
+  const eventIds = new Set<string>();
+  let starCount = 0;
+  for (const day of days) {
+    for (const ev of day.events) {
+      eventIds.add(ev.event.id);
+      starCount += ev.stars.length + ev.overflowCount;
+    }
+  }
+  const starWord = starCount === 1 ? "star" : "stars";
+  const eventWord = eventIds.size === 1 ? "event" : "events";
+  return `Over the next ${WINDOW_DAYS} days, ${formatNumber(eventIds.size)} ${eventWord} reach ${formatNumber(starCount)} new ${starWord}.`;
+}
+
+export default function NextPage() {
+  const stars = loadStarsNode();
+  const now = new Date();
+  const jdNow = jdNowUTC(now);
+
+  const days = upcomingArrivals(stars, EVENTS, now, WINDOW_DAYS);
+  const countSentence = countSentenceFor(days);
+
+  const nextPerEvent = nextArrivalPerEvent(stars, EVENTS, now);
+  const withNextStar = nextPerEvent.filter((r) => !r.beyondCatalog);
+  const beyondCatalog = nextPerEvent.filter((r) => r.beyondCatalog);
+
+  return (
+    <main className="page-measure w-full flex-1 min-w-0 overflow-x-hidden py-12 pb-24">
+      <p className="font-display text-sm uppercase tracking-[0.15em] text-[color:var(--foreground-faint)] mb-3">
+        Up next
+      </p>
+      <h1 className="font-display leading-tight mb-5 text-[clamp(1.75rem,4vw,2rem)]">
+        The next stars to catch up
+      </h1>
+      <p className="text-[color:var(--foreground-dim)] text-[15px] leading-relaxed mb-14">
+        Every historical event&rsquo;s light keeps spreading outward, so it keeps reaching new
+        stars in the catalog. {countSentence} The table further down shows when every event next
+        reaches a new star after that.
+      </p>
+
+      <section className="mb-16">
+        <h2 className="font-display text-xl mb-1">The next 30 days</h2>
+        <p className="text-xs text-[color:var(--foreground-faint)] mb-6">
+          Grouped by the day a star&rsquo;s catalog distance lines up with an event. Only days
+          with at least one arrival are shown.
+        </p>
+        {days.length === 0 ? (
+          <p className="text-[color:var(--foreground-dim)] text-sm">
+            No star&rsquo;s catalog distance lines up with an event in the next {WINDOW_DAYS} days.
+            That happens often, since the catalog only has exact distances for some stars.
+          </p>
+        ) : (
+          <ul className="flex flex-col">
+            {days.map((day) => (
+              <DayGroup key={day.date.toISOString()} day={day} stars={stars} jdNow={jdNow} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="mb-16">
+        <h2 className="font-display text-xl mb-1">Every event&rsquo;s next star</h2>
+        <p className="text-xs text-[color:var(--foreground-faint)] mb-6">
+          For each event, the next catalogued star its light has not reached yet, soonest first.
+        </p>
+        {withNextStar.length > 0 && <NextTable rows={withNextStar} now={now} />}
+
+        {beyondCatalog.length > 0 && (
+          <div className="mt-8">
+            <h3 className="font-display text-base mb-2">Beyond the catalog</h3>
+            <p className="text-sm text-[color:var(--foreground-faint)] mb-3">
+              These events&rsquo; light has already passed every star in the catalog. There is no
+              next arrival to show.
+            </p>
+            <ul className="flex flex-col gap-1.5 text-sm text-[color:var(--foreground-dim)]">
+              {beyondCatalog.map((r) => (
+                <li key={r.event.id} className="flex items-baseline justify-between gap-4">
+                  <span>
+                    {r.event.title} ({formatYear(r.event.year)})
+                  </span>
+                  <span className="shrink-0 text-[color:var(--foreground-faint)] tabular-nums">
+                    now {formatNumber(r.currentRadiusLy)} ly out
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      <footer className="border-t hairline pt-6 text-sm text-[color:var(--foreground-faint)] leading-relaxed">
+        Dates here follow the same rounded catalog distances as the rest of the site, so they are
+        estimates, not exact predictions.{" "}
+        <Link href="/about" className="underline decoration-[color:var(--hairline-strong)]">
+          Method, sources, and notes
+        </Link>
+        .
+      </footer>
+    </main>
+  );
+}
