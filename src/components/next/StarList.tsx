@@ -3,11 +3,18 @@ import type { ArrivalStar } from "@/lib/horizon";
 import { formatDistance, formatNumber } from "@/lib/format";
 
 /**
- * The arriving-star list for one event, in the same shape as the landing
- * page's arrivals list: name (linking to the detail view), distance with
- * uncertainty where known, and spectral type. `overflowCount` renders the
- * same quiet "and N more" line the landing page uses when a shell holds
- * more stars than are shown.
+ * The arriving-star list for one event: name (linking to the detail view),
+ * distance with uncertainty where known, and spectral type, one per line.
+ * `overflowCount` renders the same quiet "and N more" line the landing page
+ * uses when a shell holds more stars than are shown.
+ *
+ * Deliberately plain markup — a single text line per star with no per-item
+ * layout classes — because this list is repeated for every event on every
+ * day shown in detail on the landing page and the /next page's near-term
+ * window; a flex/justify-between treatment here (as most other lists in the
+ * app use) would multiply a few hundred bytes of class names across
+ * thousands of rows for no visual gain a reader would notice. The parent
+ * `<ul>` carries the shared text size and color instead.
  */
 export function StarList({
   eventId,
@@ -19,27 +26,19 @@ export function StarList({
   overflowCount: number;
 }) {
   return (
-    <>
-      <ul className="flex flex-col gap-1.5 text-sm">
-        {stars.map((s) => (
-          <li key={s.index} className="flex items-baseline justify-between gap-4">
-            <Link
-              href={`/sky?mode=detail&e=${eventId}&star=${s.index}`}
-              className="min-w-0 truncate hover:underline"
-            >
-              {s.name}
-              {s.constellation && !s.name.endsWith(s.constellation) ? ` (${s.constellation})` : ""}
-            </Link>
-            <span className="shrink-0 text-[color:var(--foreground-faint)] tabular-nums">
-              {formatDistance(s.distLy, s.distErrLy)}
-              {s.spectralType ? ` · ${s.spectralType}` : ""}
-            </span>
-          </li>
-        ))}
-      </ul>
+    <ul className="star-list flex flex-col gap-1 text-sm text-[color:var(--foreground-dim)]">
+      {stars.map((s) => (
+        <li key={s.index}>
+          <Link href={`/sky?mode=detail&e=${eventId}&star=${s.index}`}>{s.name}</Link>
+          {s.constellation && !s.name.endsWith(s.constellation) ? ` (${s.constellation})` : ""}
+          {" — "}
+          {formatDistance(s.distLy, s.distErrLy)}
+          {s.spectralType ? ` · ${s.spectralType}` : ""}
+        </li>
+      ))}
       {overflowCount > 0 && (
-        <p className="mt-2 text-xs text-[color:var(--foreground-faint)]">and {formatNumber(overflowCount)} more</p>
+        <li className="text-xs text-[color:var(--foreground-faint)]">and {formatNumber(overflowCount)} more</li>
       )}
-    </>
+    </ul>
   );
 }

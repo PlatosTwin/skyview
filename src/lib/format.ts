@@ -85,3 +85,30 @@ export function formatRoundedCount(n: number): string {
 export function formatCensusLine(catalogCount: number, estimate: CensusEstimate): string {
   return `Light from this moment has now reached ${formatCount(estimate.estimate)} stars (estimate range ${formatRoundedCount(estimate.low)} to ${formatRoundedCount(estimate.high)}). Our catalog has ${formatNumber(catalogCount)} of them.`;
 }
+
+/**
+ * One-line stand-in for a full event block (title/year header, census
+ * sentence, per-star list): "Fall of Constantinople, 1453: 3 stars, nearest
+ * HIP 12345 at 374 ly". Used wherever a page has more matching events than
+ * it can afford to show in full — the /next 30-day list beyond its expanded
+ * detail window, and the landing page beyond its per-event cap — so every
+ * event still gets a count and its nearest star, just without the per-star
+ * breakdown that would multiply page weight for detail almost nobody reads
+ * past the first handful of events.
+ */
+export function formatArrivalSummaryLine(
+  title: string,
+  year: number,
+  starCount: number,
+  nearest: { name: string; distLy: number; distErrLy: number | null } | null,
+): string {
+  const starWord = starCount === 1 ? "star" : "stars";
+  const base = `${title}, ${formatYear(year)}: ${formatNumber(starCount)} ${starWord}`;
+  if (!nearest) return base;
+  return `${base}, nearest ${nearest.name} at ${formatDistance(nearest.distLy, nearest.distErrLy)}`;
+}
+
+/** "and 4 more events" / "and 1 more event" — the event-level counterpart to the existing per-star "and N more". */
+export function formatMoreEvents(count: number): string {
+  return `and ${formatNumber(count)} more ${count === 1 ? "event" : "events"}`;
+}

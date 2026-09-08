@@ -19,6 +19,16 @@ export const metadata: Metadata = {
 const WINDOW_DAYS = 30;
 
 /**
+ * How many days out (from tomorrow, day offset 1) the 30-day list still
+ * shows a full per-star breakdown. Today itself (offset 0) already gets that
+ * treatment on the landing page, so /next spends the extra detail on the
+ * days just past it instead of repeating today; everything from offset
+ * `DETAIL_WINDOW_END_OFFSET + 1` on gets the one-line summary.
+ */
+const DETAIL_WINDOW_START_OFFSET = 1;
+const DETAIL_WINDOW_END_OFFSET = 3;
+
+/**
  * The dynamic middle of the explanatory paragraph: a factual count sentence
  * built from the actual 30-day window. Kept out of the h1 (which stays a
  * short, fixed phrase) so a large star or event count can never make the
@@ -45,6 +55,7 @@ export default function NextPage() {
   const stars = loadStarsNode();
   const now = new Date();
   const jdNow = jdNowUTC(now);
+  const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
   const days = upcomingArrivals(stars, EVENTS, now, WINDOW_DAYS);
   const countSentence = countSentenceFor(days);
@@ -55,6 +66,15 @@ export default function NextPage() {
 
   return (
     <main className="page-measure w-full flex-1 min-w-0 overflow-x-hidden py-12 pb-24">
+      {/* Shared, page-scoped rules paid once here instead of being repeated
+          as Tailwind utility classNames on every star link / event header
+          the 30-day list can render (up to MAX_FULL_EVENTS_PER_DAY events
+          per detail day, each with its own star list). */}
+      <style>{`
+        .star-list a:hover{text-decoration:underline}
+        .dg-head{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;margin-bottom:.5rem}
+        .dg-head span:last-child{flex-shrink:0;font-size:.75rem;color:var(--foreground-faint);font-variant-numeric:tabular-nums}
+      `}</style>
       <p className="font-display text-sm uppercase tracking-[0.15em] text-[color:var(--foreground-faint)] mb-3">
         Up next
       </p>
@@ -71,7 +91,8 @@ export default function NextPage() {
         <h2 className="font-display text-xl mb-1">The next 30 days</h2>
         <p className="text-xs text-[color:var(--foreground-faint)] mb-6">
           Grouped by the day a star&rsquo;s catalog distance lines up with an event. Only days
-          with at least one arrival are shown.
+          with at least one arrival are shown. The next few days list each arriving star; farther
+          out, each event gets a one-line count and its nearest star instead.
         </p>
         {days.length === 0 ? (
           <p className="text-[color:var(--foreground-dim)] text-sm">
@@ -80,9 +101,13 @@ export default function NextPage() {
           </p>
         ) : (
           <ul className="flex flex-col">
-            {days.map((day) => (
-              <DayGroup key={day.date.toISOString()} day={day} stars={stars} jdNow={jdNow} />
-            ))}
+            {days.map((day) => {
+              const dayOffset = Math.round((day.date.getTime() - todayStart.getTime()) / 86400000);
+              const detail = dayOffset >= DETAIL_WINDOW_START_OFFSET && dayOffset <= DETAIL_WINDOW_END_OFFSET;
+              return (
+                <DayGroup key={day.date.toISOString()} day={day} stars={stars} jdNow={jdNow} detail={detail} />
+              );
+            })}
           </ul>
         )}
       </section>

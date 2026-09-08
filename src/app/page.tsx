@@ -6,9 +6,11 @@ import { jdNowUTC } from "@/lib/time";
 import { estimateStarsInShell, estimateStarsWithin, formatCount } from "@/lib/census";
 import { EVENTS } from "@/data/events";
 import {
+  formatArrivalSummaryLine,
   formatCensusLine,
   formatDistance,
   formatEventDate,
+  formatMoreEvents,
   formatNumber,
   formatUTCDate,
   formatYear,
@@ -18,6 +20,23 @@ export const revalidate = 3600;
 
 const UPCOMING_WINDOW_DAYS = 14;
 const MAX_STARS_SHOWN = 20;
+
+/**
+ * How many of a day's events get the full title/summary/census-sentence/
+ * star-list treatment. This catalog rounds star distances, so a single day
+ * can have well over 100 events cross a shell at once (same reasoning as
+ * `/next`'s DayGroup) — without a hard cap here, that single day would blow
+ * up the landing page on its own, and it duplicates into the RSC payload on
+ * top of the rendered HTML.
+ */
+const MAX_FULL_EVENTS_SHOWN = 16;
+
+/**
+ * How many more events beyond the full ones get a one-line summary before
+ * the rest fold into a single "and N more events" note — the same tiering
+ * `/next`'s DayGroup uses for its own busy days.
+ */
+const MAX_SUMMARY_EVENTS_SHOWN = 40;
 
 /**
  * Factual, date-dependent headline computed from today's actual arrivals
@@ -64,6 +83,10 @@ export default function HomePage() {
       }
     }
   }
+
+  const fullArrivals = arrivals.slice(0, MAX_FULL_EVENTS_SHOWN);
+  const summaryArrivals = arrivals.slice(fullArrivals.length, fullArrivals.length + MAX_SUMMARY_EVENTS_SHOWN);
+  const moreEventsCount = arrivals.length - fullArrivals.length - summaryArrivals.length;
 
   const epochs = epochRanges(jdNow);
 
@@ -123,49 +146,75 @@ export default function HomePage() {
             for why.
           </p>
         ) : (
-          <ul className="flex flex-col">
-            {arrivals.map(({ event, stars: starsInShell }) => {
-              const shown = starsInShell.slice(0, MAX_STARS_SHOWN);
-              const remaining = starsInShell.length - shown.length;
-              const census = censusForEvent(stars, event, jdNow);
-              return (
-                <li key={event.id} className="border-t hairline py-5">
-                  <div className="flex items-baseline justify-between gap-4 mb-1">
-                    <h3 className="font-display text-lg">{event.title}</h3>
-                    <span className="shrink-0 text-sm text-[color:var(--foreground-faint)] tabular-nums">
-                      {formatEventDate(event)}
-                    </span>
-                  </div>
-                  <p className="text-sm text-[color:var(--foreground-dim)] mb-2">{event.summary}</p>
-                  <p className="text-sm text-[color:var(--foreground-dim)] mb-3">
-                    {formatCensusLine(census.catalogCount, census.estimate)}
-                  </p>
-                  <ul className="flex flex-col gap-1.5 text-sm">
-                    {shown.map((s) => (
-                      <li key={s.index} className="flex items-baseline justify-between gap-4">
-                        <Link
-                          href={`/sky?mode=detail&e=${event.id}&star=${s.index}`}
-                          className="min-w-0 truncate hover:underline"
-                        >
-                          {s.name}
-                          {s.constellation && !s.name.endsWith(s.constellation) ? ` (${s.constellation})` : ""}
-                        </Link>
-                        <span className="shrink-0 text-[color:var(--foreground-faint)] tabular-nums">
-                          {formatDistance(s.distLy, s.distErrLy)}
-                          {s.spectralType ? ` · ${s.spectralType}` : ""}
-                        </span>
+          <>
+            {/* Shared classes for the arrivals list, reused across up to
+                MAX_FULL_EVENTS_SHOWN events and MAX_STARS_SHOWN stars each,
+                instead of repeating the same Tailwind utility strings on
+                every row (a cost that also duplicates into the RSC payload
+                for this static, hourly-revalidated page). */}
+            <style>{`
+              .ar-head{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;margin-bottom:.25rem}
+              .ar-head span{flex-shrink:0;font-size:.875rem;color:var(--foreground-faint);font-variant-numeric:tabular-nums}
+              .ar-star{display:flex;align-items:baseline;justify-content:space-between;gap:1rem}
+              .ar-star a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+              .ar-star a:hover{text-decoration:underline}
+              .ar-star span{flex-shrink:0;color:var(--foreground-faint);font-variant-numeric:tabular-nums}
+            `}</style>
+            <ul className="flex flex-col">
+              {fullArrivals.map(({ event, stars: starsInShell }) => {
+                const shown = starsInShell.slice(0, MAX_STARS_SHOWN);
+                const remaining = starsInShell.length - shown.length;
+                const census = censusForEvent(stars, event, jdNow);
+                return (
+                  <li key={event.id} className="border-t hairline py-5">
+                    <div className="ar-head">
+                      <h3 className="font-display text-lg">{event.title}</h3>
+                      <span>{formatEventDate(event)}</span>
+                    </div>
+                    <p className="text-sm text-[color:var(--foreground-dim)] mb-2">{event.summary}</p>
+                    <p className="text-sm text-[color:var(--foreground-dim)] mb-3">
+                      {formatCensusLine(census.catalogCount, census.estimate)}
+                    </p>
+                    <ul className="flex flex-col gap-1.5 text-sm">
+                      {shown.map((s) => (
+                        <li key={s.index} className="ar-star">
+                          <Link href={`/sky?mode=detail&e=${event.id}&star=${s.index}`}>
+                            {s.name}
+                            {s.constellation && !s.name.endsWith(s.constellation) ? ` (${s.constellation})` : ""}
+                          </Link>
+                          <span>
+                            {formatDistance(s.distLy, s.distErrLy)}
+                            {s.spectralType ? ` · ${s.spectralType}` : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    {remaining > 0 && (
+                      <p className="mt-2 text-xs text-[color:var(--foreground-faint)]">
+                        and {formatNumber(remaining)} more
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+              {summaryArrivals.length > 0 && (
+                <li className="border-t hairline py-5">
+                  <ul className="flex flex-col gap-1.5 text-sm text-[color:var(--foreground-dim)]">
+                    {summaryArrivals.map(({ event, stars: starsInShell }) => (
+                      <li key={event.id}>
+                        {formatArrivalSummaryLine(event.title, event.year, starsInShell.length, starsInShell[0] ?? null)}
                       </li>
                     ))}
                   </ul>
-                  {remaining > 0 && (
+                  {moreEventsCount > 0 && (
                     <p className="mt-2 text-xs text-[color:var(--foreground-faint)]">
-                      and {formatNumber(remaining)} more
+                      {formatMoreEvents(moreEventsCount)}
                     </p>
                   )}
                 </li>
-              );
-            })}
-          </ul>
+              )}
+            </ul>
+          </>
         )}
         <p className="mt-6 text-sm text-[color:var(--foreground-faint)]">
           <Link href="/next" className="underline decoration-[color:var(--hairline-strong)]">
