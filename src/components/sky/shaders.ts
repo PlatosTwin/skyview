@@ -63,9 +63,23 @@ export const STAR_VERTEX_SHADER = /* glsl */ `
  * so the eye reads it as background structure rather than as real stars.
  * Shares the star shader's radial projection uniforms so both layers always
  * agree on where "distance r" lands in scene space, in either scale mode.
+ *
+ * `bright` is a per-point multiplier on top of the shared `uAlpha`, derived
+ * from the point's component id (see modelHaze.ts's COMPONENT_BRIGHTNESS):
+ * the sampler's radial reweighting (see docs/census-model.md) deliberately
+ * flattens point *count* with distance so the outer rings aren't empty, but
+ * that same reweighting also flattens the visual contrast between genuinely
+ * dense structure (the bulge, a ~2x10^10-star concentration a few thousand
+ * ly across) and genuinely sparse structure (the halo, spread thin over a
+ * ~100,000 ly shell) when every point draws at the same brightness. Without
+ * this, the bulge and the halo end up looking like the same uniform fog even
+ * though their underlying densities differ by orders of magnitude — this
+ * multiplier restores that visual contrast without touching where any point
+ * is placed.
  */
 export const HAZE_VERTEX_SHADER = /* glsl */ `
   attribute vec3 tint;
+  attribute float bright;
 
   uniform float uMode; // 0 = linear, 1 = log
   uniform float uLinearK;
@@ -74,6 +88,7 @@ export const HAZE_VERTEX_SHADER = /* glsl */ `
   uniform float uPointPx;
 
   varying vec3 vTint;
+  varying float vBright;
 
   void main() {
     vec3 p = position;
@@ -89,13 +104,15 @@ export const HAZE_VERTEX_SHADER = /* glsl */ `
 
     vec4 mvPosition = modelViewMatrix * vec4(projected, 1.0);
     gl_Position = projectionMatrix * mvPosition;
-    gl_PointSize = uPointPx * uDpr;
+    gl_PointSize = uPointPx * uDpr * mix(1.0, sqrt(max(bright, 0.0)), 0.5);
     vTint = tint;
+    vBright = bright;
   }
 `;
 
 export const HAZE_FRAGMENT_SHADER = /* glsl */ `
   varying vec3 vTint;
+  varying float vBright;
   uniform float uAlpha;
 
   void main() {
@@ -103,7 +120,7 @@ export const HAZE_FRAGMENT_SHADER = /* glsl */ `
     float d = length(uv);
     if (d > 0.5) discard;
     float soft = smoothstep(0.5, 0.05, d);
-    float alpha = soft * uAlpha;
+    float alpha = soft * uAlpha * vBright;
     gl_FragColor = vec4(vTint * alpha, alpha);
   }
 `;

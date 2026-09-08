@@ -27,6 +27,17 @@ export interface ModelHaze {
   pos: Float32Array;
   /** per-point RGB tint (0..1), derived from `component` */
   tint: Float32Array;
+  /**
+   * Per-point brightness multiplier (length n), derived from `component`.
+   * The sampler's radial reweighting (docs/census-model.md) intentionally
+   * flattens point *count* with distance so the outer rings aren't empty —
+   * but that leaves the bulge (a small, extremely dense concentration) and
+   * the halo (large, extremely sparse) drawing at the same brightness as
+   * everything else, which is why the haze reads as uniform fog instead of
+   * showing the Milky Way's real structure. This multiplier (applied to
+   * both point size and alpha in the haze shader) restores that contrast.
+   */
+  bright: Float32Array;
 }
 
 export interface ModelHazeComponentMeta {
@@ -62,6 +73,37 @@ function tintForComponentName(name: string): [number, number, number] {
   return FALLBACK_TINT;
 }
 
+// Per-component brightness multiplier: makes the render's local contrast
+// track the model's actual density contrast (bulge dense and small, halo
+// vast and thin) instead of every point drawing at the same brightness —
+// see the ModelHaze.bright doc comment above for why this is necessary on
+// top of the radially-reweighted point *count* the sampler already uses.
+// Values are a mild visual judgement call, not derived from the density
+// model directly: thin/thick disk are the neutral baseline (1.0), the
+// bulge is boosted so its ~1 kpc-scale concentration around the Galactic
+// Centre reads as a distinct bright core, the halo is dimmed so its huge,
+// sparse volume doesn't wash out into a uniform glow, and the satellites
+// (real, catalogued dwarf galaxies) sit a bit above baseline so the
+// LMC/SMC concentrations remain visible landmarks.
+const BRIGHTNESS_THIN_DISK = 1.0;
+const BRIGHTNESS_THICK_DISK = 0.75;
+const BRIGHTNESS_BULGE = 2.2;
+const BRIGHTNESS_HALO = 0.4;
+const BRIGHTNESS_SATELLITE = 1.3;
+const BRIGHTNESS_FALLBACK = 1.0;
+
+function brightnessForComponentName(name: string): number {
+  const n = name.toLowerCase();
+  if (n.includes("bulge")) return BRIGHTNESS_BULGE;
+  if (n.includes("halo")) return BRIGHTNESS_HALO;
+  if (n.includes("thick") && (n.includes("disk") || n.includes("disc"))) return BRIGHTNESS_THICK_DISK;
+  if (n.includes("disk") || n.includes("disc")) return BRIGHTNESS_THIN_DISK;
+  if (n.includes("lmc") || n.includes("smc") || n.includes("satellite") || n.includes("globular")) {
+    return BRIGHTNESS_SATELLITE;
+  }
+  return BRIGHTNESS_FALLBACK;
+}
+
 /**
  * Exported so the model-stars.json component lookup can be unit tested
  * without a real fetch; mirrors stars.ts's parseStarsBin split.
@@ -80,19 +122,23 @@ export function parseModelHaze(buffer: ArrayBuffer, meta: ModelHazeMeta | null):
   const component = new Uint8Array(buffer, 12 + n * 3 * 4, n);
 
   const tintById = new Map<number, [number, number, number]>();
+  const brightById = new Map<number, number>();
   for (const c of meta?.components ?? []) {
     tintById.set(c.id, tintForComponentName(c.name));
+    brightById.set(c.id, brightnessForComponentName(c.name));
   }
 
   const tint = new Float32Array(n * 3);
+  const bright = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const c = tintById.get(component[i]) ?? FALLBACK_TINT;
     tint[i * 3] = c[0];
     tint[i * 3 + 1] = c[1];
     tint[i * 3 + 2] = c[2];
+    bright[i] = brightById.get(component[i]) ?? BRIGHTNESS_FALLBACK;
   }
 
-  return { n, pos, tint };
+  return { n, pos, tint, bright };
 }
 
 /** Load the model-haze point cloud via fetch (browser only). Does not cache. */

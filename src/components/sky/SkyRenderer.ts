@@ -613,6 +613,7 @@ export class SkyRenderer {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(haze.pos, 3));
     geometry.setAttribute("tint", new THREE.BufferAttribute(haze.tint, 3));
+    geometry.setAttribute("bright", new THREE.BufferAttribute(haze.bright, 1));
     const material = new THREE.ShaderMaterial({
       vertexShader: HAZE_VERTEX_SHADER,
       fragmentShader: HAZE_FRAGMENT_SHADER,
