@@ -29,14 +29,39 @@ const DETAIL_WINDOW_START_OFFSET = 1;
 const DETAIL_WINDOW_END_OFFSET = 3;
 
 /**
+ * How many stars `upcomingArrivals` keeps per event per day before folding
+ * the rest into `overflowCount` — kept at `upcomingArrivals`' own default
+ * (not raised) since every one of these rows now also carries a `title`
+ * attribute for unnamed stars (docs/review-2026-09-09.md Phase 2), a real per-row cost;
+ * `StarList`'s own visible cap (`VISIBLE_STARS` there) already keeps most
+ * of them behind a `<details>`, but a `<details>` still ships its content
+ * in the HTML, so the total fetched per event is what actually bounds this
+ * page's weight.
+ */
+const MAX_STARS_FETCHED_PER_EVENT = 6;
+
+/** The count sentence's one dynamic, accent-worthy number (the star count),
+ * split from its surrounding text (docs/review-2026-09-09.md Phase 4's "spend the accent on
+ * one thing per page"). `count` is "" when there is nothing to highlight. */
+interface CountSentence {
+  before: string;
+  count: string;
+  after: string;
+}
+
+/**
  * The dynamic middle of the explanatory paragraph: a factual count sentence
  * built from the actual 30-day window. Kept out of the h1 (which stays a
  * short, fixed phrase) so a large star or event count can never make the
  * headline wrap.
  */
-function countSentenceFor(days: ReturnType<typeof upcomingArrivals>): string {
+function countSentenceFor(days: ReturnType<typeof upcomingArrivals>): CountSentence {
   if (days.length === 0) {
-    return `No star's catalog distance lines up with an event in the next ${WINDOW_DAYS} days.`;
+    return {
+      before: `No star's catalog distance lines up with an event in the next ${WINDOW_DAYS} days.`,
+      count: "",
+      after: "",
+    };
   }
   const eventIds = new Set<string>();
   let starCount = 0;
@@ -48,7 +73,11 @@ function countSentenceFor(days: ReturnType<typeof upcomingArrivals>): string {
   }
   const starWord = starCount === 1 ? "star" : "stars";
   const eventWord = eventIds.size === 1 ? "event" : "events";
-  return `Over the next ${WINDOW_DAYS} days, ${formatNumber(eventIds.size)} ${eventWord} reach ${formatNumber(starCount)} new ${starWord}.`;
+  return {
+    before: `Over the next ${WINDOW_DAYS} days, ${formatNumber(eventIds.size)} ${eventWord} reach `,
+    count: formatNumber(starCount),
+    after: ` new ${starWord}.`,
+  };
 }
 
 export default function NextPage() {
@@ -57,7 +86,7 @@ export default function NextPage() {
   const jdNow = jdNowUTC(now);
   const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
-  const days = upcomingArrivals(stars, EVENTS, now, WINDOW_DAYS);
+  const days = upcomingArrivals(stars, EVENTS, now, WINDOW_DAYS, MAX_STARS_FETCHED_PER_EVENT);
   const countSentence = countSentenceFor(days);
 
   // For the year-precision disclosure (3b), counted from the real data
@@ -82,14 +111,19 @@ export default function NextPage() {
       <p className="font-display text-sm uppercase tracking-[0.15em] text-[color:var(--foreground-faint)] mb-3">
         Up next
       </p>
-      <h1 className="font-display leading-tight mb-5 text-[clamp(1.75rem,4vw,2rem)]">
+      {/* Same enlarged, wrap-checked size as the landing page's h1 (see its
+          doc comment) — this text is fixed and short, so it is comfortably
+          inside the safe width at this size. */}
+      <h1 className="font-display leading-tight mb-5 text-[clamp(1.625rem,4vw,2.25rem)]">
         The next stars to catch up
       </h1>
-      <p className="text-[color:var(--foreground-dim)] text-[15px] leading-relaxed mb-14">
+      <p className="text-lg leading-relaxed mb-14 text-[color:var(--foreground)]">
         Every historical event&rsquo;s light keeps spreading outward, so it keeps reaching new
-        stars in the catalog. {countSentence} The table further down shows when every event next
-        reaches a new star after that. &ldquo;Reaching&rdquo; and &ldquo;catching up&rdquo; are
-        figures of speech. Nobody is out there.{" "}
+        stars in the catalog. {countSentence.before}
+        {countSentence.count && <span style={{ color: "var(--accent)" }}>{countSentence.count}</span>}
+        {countSentence.after} The table further down shows when every event next reaches a new
+        star after that. &ldquo;Reaching&rdquo; and &ldquo;catching up&rdquo; are figures of
+        speech. Nobody is out there.{" "}
         <Link href="/about" className="underline decoration-[color:var(--hairline-strong)]">
           More on the method
         </Link>
@@ -103,10 +137,14 @@ export default function NextPage() {
           with at least one arrival are shown. The next few days list each arriving star; farther
           out, each event gets a one-line count and its nearest star instead.
         </p>
-        <p className="text-xs text-[color:var(--foreground-faint)] mb-6">
+        <p className="text-xs text-[color:var(--foreground-faint)] mb-2">
           For the {formatNumber(yearOnlyEventCount)} of {formatNumber(EVENTS.length)} events we
           only know the year of, we use 1 January for this calculation. The true arrival day for
           a given star could be off by up to a year.
+        </p>
+        <p className="text-xs text-[color:var(--foreground-faint)] mb-6">
+          A distance written as, say, 1,234 ± 56 ly uses &ldquo;±&rdquo; to mean give or take: 56
+          light-years either way is the catalog&rsquo;s stated margin of error.
         </p>
         {days.length === 0 ? (
           <p className="text-[color:var(--foreground-dim)] text-sm">

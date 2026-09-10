@@ -236,6 +236,171 @@ export function displayName(stars: StarCatalog, i: number): string {
 }
 
 /**
+ * `displayName`'s three bare-catalog-id fallback tiers, exactly as it emits
+ * them ("HIP 1234", "Gaia DR3 2877184645833112064", "HYG 55") — a star with
+ * no proper name, Bayer, Flamsteed or Gliese designation. Matching this
+ * pattern is how callers know a `displayName` result is a raw identifier
+ * that should not be printed as if it were a human-readable label (see
+ * `unnamedStarDescription`/`starListLabel` below).
+ */
+const BARE_ID_LABEL_RE = /^(HIP \d+|Gaia DR3 \d+|HYG \d+)$/;
+
+/** True when `name` is one of `displayName`'s bare catalog-id fallbacks
+ * (no proper name/Bayer/Flamsteed/Gliese designation was available). */
+export function isBareCatalogLabel(name: string): boolean {
+  return BARE_ID_LABEL_RE.test(name);
+}
+
+/**
+ * Plain-language heat/colour words for a spectral type's leading class
+ * letter (O/B/A/F/G/K/M, the main stellar sequence, hottest to coolest).
+ * Anything else (white dwarfs "D...", carbon stars "C", Wolf-Rayet "W",
+ * unknown/missing) has no entry and callers fall back to no descriptor.
+ */
+const SPECTRAL_DESCRIPTORS: Record<string, { heat: string; color: string }> = {
+  O: { heat: "very hot", color: "blue" },
+  B: { heat: "hot", color: "blue-white" },
+  A: { heat: "warm", color: "white" },
+  F: { heat: "warm", color: "yellow-white" },
+  G: { heat: "sun-like", color: "yellow" },
+  K: { heat: "cooler", color: "orange" },
+  M: { heat: "cool", color: "red" },
+};
+
+function spectralEntry(spectralType?: string): { heat: string; color: string } | null {
+  if (!spectralType) return null;
+  const cls = spectralType.trim().charAt(0).toUpperCase();
+  return SPECTRAL_DESCRIPTORS[cls] ?? null;
+}
+
+/** Plain colour word for a spectral type code ("K2V" -> "orange"), or null
+ * when the code is missing or outside the O–M main sequence this site
+ * glosses. Used for the short "an unnamed orange star" phrasing. */
+export function spectralColorLabel(spectralType?: string): string | null {
+  return spectralEntry(spectralType)?.color ?? null;
+}
+
+/** Plain heat+colour phrase for a spectral type code ("K2V" -> "cooler
+ * orange"), for the compact secondary line that used to print the raw code
+ * verbatim. Same coverage/fallback as `spectralColorLabel`. */
+export function spectralDescriptor(spectralType?: string): string | null {
+  const e = spectralEntry(spectralType);
+  return e ? `${e.heat} ${e.color}` : null;
+}
+
+/**
+ * Heat/colour words bucketed by B-V colour index (`ci` in the catalog),
+ * the fallback for the ~98.4% of stars with no `stars-names.json` entry and
+ * so no spectral type string (see `spectralEntry` above, which almost never
+ * fires — measured: 6,766 of 419,695 stars, 1.6%). `ci` itself is present
+ * for effectively every star (HYG: measured Johnson B-V; GCNS: approximated
+ * from Gaia BP-RP, see `approxBVFromBPRP` in `scripts/build-stars.mjs` and
+ * SPEC.md's note on the two photometric systems).
+ *
+ * Boundaries are the conventional main-sequence B-V ranges (e.g. Straizys
+ * 1992, *Multicolor Stellar Photometry*; the same ranges tabulated in most
+ * stellar-astrophysics texts and observing handbooks):
+ *   B-V <  0.0            blue-white  (O/B stars)
+ *   0.0 <= B-V <  0.3      white       (A stars)
+ *   0.3 <= B-V <  0.6      yellow-white (F stars)
+ *   0.6 <= B-V <  0.9      yellow      (G stars — the Sun is ~0.65)
+ *   0.9 <= B-V <  1.4      orange      (K stars)
+ *   B-V >= 1.4             red         (M stars)
+ * A real spectral type (when available) draws a finer O/B distinction
+ * ("very hot blue" vs "hot blue-white") that B-V alone can't — hence
+ * `starColorLabel`/`starDescriptor` below try the spectral type first and
+ * only fall back to this table.
+ */
+const BV_BUCKETS: { max: number; heat: string; color: string }[] = [
+  { max: 0.0, heat: "hot", color: "blue-white" },
+  { max: 0.3, heat: "warm", color: "white" },
+  { max: 0.6, heat: "warm", color: "yellow-white" },
+  { max: 0.9, heat: "sun-like", color: "yellow" },
+  { max: 1.4, heat: "cooler", color: "orange" },
+  { max: Infinity, heat: "cool", color: "red" },
+];
+
+function bvEntry(ci?: number): { heat: string; color: string } | null {
+  if (ci === undefined || Number.isNaN(ci)) return null;
+  for (const bucket of BV_BUCKETS) {
+    if (ci < bucket.max) return bucket;
+  }
+  return null; // unreachable (last bucket's max is Infinity)
+}
+
+/** Plain colour word derived from B-V colour index alone ("orange" for
+ * ci=1.1), or null when `ci` is missing/NaN. See `BV_BUCKETS` for the
+ * boundaries and their source. */
+export function bvColorLabel(ci?: number): string | null {
+  return bvEntry(ci)?.color ?? null;
+}
+
+/** Plain heat+colour phrase derived from B-V colour index alone ("cooler
+ * orange" for ci=1.1), the ci counterpart to `spectralDescriptor`. */
+export function bvDescriptor(ci?: number): string | null {
+  const e = bvEntry(ci);
+  return e ? `${e.heat} ${e.color}` : null;
+}
+
+/**
+ * Plain colour word for a star, preferring its real spectral type (better
+ * data — it draws the O/B distinction B-V can't, see `BV_BUCKETS`'s doc
+ * comment) and falling back to the B-V colour index, which the catalog
+ * carries for effectively every star (spectral type: ~1.6% of stars; ci:
+ * effectively all — see docs/review-2026-09-09.md). Returns null only when
+ * neither is usable.
+ */
+export function starColorLabel(spectralType?: string, ci?: number): string | null {
+  return spectralColorLabel(spectralType) ?? bvColorLabel(ci);
+}
+
+/** Plain heat+colour phrase for a star, same spectral-type-first/ci-fallback
+ * preference as `starColorLabel`. */
+export function starDescriptor(spectralType?: string, ci?: number): string | null {
+  return spectralDescriptor(spectralType) ?? bvDescriptor(ci);
+}
+
+/**
+ * Readable stand-in for a star whose `displayName` fell through to a bare
+ * catalog id — built from the two catalog fields that make a star locatable
+ * without a name: a plain colour word (spectral type first, B-V colour index
+ * as fallback — see `starColorLabel`) and constellation. E.g. "an unnamed
+ * orange star in Cygnus", or "an unnamed star" when neither is known.
+ * Deliberately lowercase and article-led (reads as a noun phrase standing in
+ * for a name, not a sentence).
+ *
+ * Takes `spectralType`/`ci` rather than an already-resolved colour word so
+ * every caller gets the same spectral-type-first/ci-fallback preference for
+ * free, instead of each one having to remember to call `starColorLabel`
+ * itself first.
+ */
+export function unnamedStarDescription(constellation?: string, spectralType?: string, ci?: number): string {
+  const color = starColorLabel(spectralType, ci);
+  const place = constellation ? ` in ${constellation}` : "";
+  return color ? `an unnamed ${color} star${place}` : `an unnamed star${place}`;
+}
+
+/** What `starListLabel` returns: `label` is always safe to print as a
+ * star's primary, human-readable text; `secondary` — present only when
+ * `label` replaced a bare catalog id — carries that original id back so the
+ * reference isn't lost (render it smaller, or in a `title`/aria-label). */
+export interface StarListLabel {
+  label: string;
+  secondary?: string;
+}
+
+/**
+ * Turns a `displayName` result into something safe to show as a page's
+ * primary star label. Named/Bayer/Flamsteed/Gliese stars pass through
+ * unchanged. A bare catalog id (`isBareCatalogLabel`) is replaced with
+ * `unnamedStarDescription`, with the id itself carried back as `secondary`.
+ */
+export function starListLabel(name: string, constellation?: string, spectralType?: string, ci?: number): StarListLabel {
+  if (!isBareCatalogLabel(name)) return { label: name };
+  return { label: unnamedStarDescription(constellation, spectralType, ci), secondary: name };
+}
+
+/**
  * A star's position `i` in a distance-sorted array (`stars.dist[i]`, etc.) is
  * only meaningful within *that one array*. `stars-full.bin` (server, ~420k
  * stars) and `stars.bin` (client, ~172k stars — every HYG star plus GCNS

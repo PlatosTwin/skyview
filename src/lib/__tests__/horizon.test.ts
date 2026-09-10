@@ -178,6 +178,67 @@ test("upcomingArrivals groups by day, caps stars per event per day, and reports 
   );
 });
 
+// --- Constellation/colour now carried on ArrivalStar (docs/review-2026-09-09.md
+// task: derive these at render time instead of reading stars-names.json's
+// `con`, which only covers 1.6% of stars) --------------------------------
+
+test("arrivalsForDay derives constellation from position and carries ci through, for a star with no names.json entry", () => {
+  const event: HistoricalEvent = {
+    id: "sirius-test",
+    title: "Sirius test event",
+    year: 1900,
+    month: 1,
+    day: 1,
+    calendar: "gregorian",
+    precision: "day",
+    category: "science",
+    summary: "Synthetic event for the position-derived-constellation test.",
+  };
+  const jdEvent = toJD(event);
+  const day = new Date(Date.UTC(2026, 5, 15));
+  const { start, end } = dayBoundsUTC(day);
+  const rMin = lightYearsSince(jdEvent, start);
+  const rMax = lightYearsSince(jdEvent, end);
+  const dist = Math.fround((rMin + rMax) / 2);
+  assert.ok(dist > rMin && dist <= rMax, "fixture sanity: dist must fall inside the day's shell");
+
+  // Sirius's real galactic xyz (from its J2000 RA/Dec), scaled to `dist` ly
+  // — the star's actual position matters here (unlike the other tests in
+  // this file, which only care about `dist`), since this test is checking
+  // that the constellation gets computed from it.
+  const raRad = (6 + 45 / 60 + 8.9173 / 3600) * 15 * (Math.PI / 180);
+  const decRad = -(16 + 42 / 60 + 58.017 / 3600) * (Math.PI / 180);
+  const D2R = Math.PI / 180;
+  const RA_NGP = 192.85948 * D2R, DEC_NGP = 27.12825 * D2R, L_NCP = 122.93192 * D2R;
+  const b = Math.asin(Math.sin(decRad) * Math.sin(DEC_NGP) + Math.cos(decRad) * Math.cos(DEC_NGP) * Math.cos(raRad - RA_NGP));
+  const l = L_NCP - Math.atan2(
+    Math.cos(decRad) * Math.sin(raRad - RA_NGP),
+    Math.cos(DEC_NGP) * Math.sin(decRad) - Math.sin(DEC_NGP) * Math.cos(decRad) * Math.cos(raRad - RA_NGP),
+  );
+  const ux = Math.cos(b) * Math.cos(l), uy = Math.cos(b) * Math.sin(l), uz = Math.sin(b);
+
+  const stars: StarCatalog = {
+    n: 1,
+    pos: new Float32Array([ux * dist, uy * dist, uz * dist]),
+    dist: new Float32Array([dist]),
+    distErr: new Float32Array([NaN]),
+    mag: new Float32Array([1]),
+    absmag: new Float32Array([1]),
+    ci: new Float32Array([0.009]), // Sirius's real B-V, ~white/blue-white
+    nameIdx: new Int32Array([-1]), // deliberately no names.json entry
+    hygId: new Int32Array([1]),
+    hip: new Int32Array([-1]),
+    names: { count: 0, source: "test", built: "test", named: [] },
+  };
+
+  const arrivals = arrivalsForDay(stars, [event], day);
+  assert.equal(arrivals.length, 1);
+  const star = arrivals[0].stars[0];
+  assert.equal(star.constellation, "Canis Major", "constellation must be computed from position, not from an (absent) names.json entry");
+  assert.equal(star.spectralType, undefined, "no names.json entry means no real spectral type");
+  assert.ok(Math.abs(star.ci - 0.009) < 1e-6, "ci must pass through from the catalog's ci array");
+});
+
 test("nextArrivalPerEvent finds each event's next star, sorted soonest first, and flags events beyond the catalog", () => {
   const { stars, events, fromDate, dayNear, dayMid, distNear, distMid } = buildFixture();
 

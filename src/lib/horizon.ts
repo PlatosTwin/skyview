@@ -3,14 +3,36 @@ import { EPOCHS, type Epoch } from "@/data/epochs";
 import { toJD, dayBoundsUTC, lightYearsSince, jdFromDateUTC } from "./time";
 import { shellIndices, displayName, type StarCatalog } from "./stars";
 import { estimateStarsWithin, type CensusEstimate } from "./census";
+import { constellationForGalacticPosition } from "./constellations";
 
 export interface ArrivalStar {
   index: number;
   name: string;
   distLy: number;
   distErrLy: number | null;
+  /**
+   * Computed at render time from the star's actual galactic position
+   * (`constellations.ts`), not read from `stars-names.json`'s `con` field —
+   * that field only exists for the ~1.6% of stars with a proper/Bayer/
+   * Flamsteed name or Gliese designation (6,766 of 419,695 measured), so
+   * reading it left 98.4% of stars with an undefined constellation. Position
+   * is known for every star, so this covers effectively all of them instead
+   * (see constellations.ts's module doc comment for the method, and its
+   * test suite for the accuracy check against the very same `con` field as
+   * an oracle). Undefined only for the pathological case of a star sitting
+   * exactly at the galactic origin, which shouldn't occur in the catalog.
+   */
   constellation?: string;
+  /** Real spectral type string, when the star has a `stars-names.json`
+   * entry (~1.6% of stars) — kept because it is better data than the B-V
+   * colour index below wherever it's available (see `starColorLabel` in
+   * `stars.ts`). */
   spectralType?: string;
+  /** B-V colour index (`ci` in the catalog binary): NaN if unknown. Present
+   * for effectively every star, unlike `spectralType` — the fallback colour
+   * source `starColorLabel`/`starDescriptor` (stars.ts) use when there is no
+   * real spectral type. */
+  ci: number;
 }
 
 export interface EventArrival {
@@ -49,8 +71,9 @@ export function arrivalsForDay(
         name: displayName(stars, i),
         distLy: stars.dist[i],
         distErrLy: Number.isNaN(stars.distErr[i]) ? null : stars.distErr[i],
-        constellation: named?.con,
+        constellation: constellationForGalacticPosition(stars.pos[i * 3], stars.pos[i * 3 + 1], stars.pos[i * 3 + 2]) ?? named?.con,
         spectralType: named?.spect,
+        ci: stars.ci[i],
       });
     }
     results.push({ event, stars: starsInShell });
@@ -227,8 +250,9 @@ export function nextArrivalPerEvent(
       name: displayName(stars, idx),
       distLy,
       distErrLy: Number.isNaN(stars.distErr[idx]) ? null : stars.distErr[idx],
-      constellation: named?.con,
+      constellation: constellationForGalacticPosition(stars.pos[idx * 3], stars.pos[idx * 3 + 1], stars.pos[idx * 3 + 2]) ?? named?.con,
       spectralType: named?.spect,
+      ci: stars.ci[idx],
     };
 
     return { event, star, arrivalDate, beyondCatalog: false, currentRadiusLy };

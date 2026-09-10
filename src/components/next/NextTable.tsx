@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { NextArrival } from "@/lib/horizon";
-import { starDeepLinkId, type StarCatalog } from "@/lib/stars";
+import { starDeepLinkId, starListLabel, type StarCatalog } from "@/lib/stars";
 import { estimateStarsWithin, formatCount } from "@/lib/census";
 import { formatDistance, formatMoreEvents, formatNumber, formatUTCDate } from "@/lib/format";
 
@@ -58,7 +58,7 @@ export function NextTable({ rows, stars, now }: { rows: NextArrival[]; stars: St
           single-purpose class names, which is what keeps this route's
           rendered weight (and the RSC payload that duplicates it) in check. */}
       <style>{`
-        .nx-table{width:100%;min-width:700px;font-size:.875rem;border-collapse:collapse}
+        .nx-table{width:100%;min-width:520px;font-size:.875rem;border-collapse:collapse}
         .nx-table th{text-align:left;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--foreground-faint);font-weight:400;border-bottom:1px solid var(--hairline);padding:0 1rem .5rem 0}
         .nx-table td{padding:.625rem 1rem .625rem 0;border-bottom:1px solid var(--hairline)}
         .nx-table tr:last-child td{border-bottom:0}
@@ -68,6 +68,11 @@ export function NextTable({ rows, stars, now }: { rows: NextArrival[]; stars: St
         .nx-later span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .nx-later span:last-child{flex-shrink:0;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--foreground-faint)}
       `}</style>
+      {/* docs/review-2026-09-09.md Phase 4.4: this table used to carry a separate "From now"
+          column that only duplicated the Date column in different units and
+          made the table wider than a phone needed to see. It's folded into
+          the Date cell instead ("10 Sept 2026 (tomorrow)") — one column
+          fewer, not a second copy of the same value shown/hidden by width. */}
       <div className="overflow-x-auto">
         <table className="nx-table">
           <thead>
@@ -76,25 +81,39 @@ export function NextTable({ rows, stars, now }: { rows: NextArrival[]; stars: St
               <th>Next star</th>
               <th>Distance</th>
               <th>Date</th>
-              <th>From now</th>
               <th>Stars reached so far (estimate)</th>
             </tr>
           </thead>
           <tbody>
-            {soonRows.map((r) => (
-              <tr key={r.event.id}>
-                <td>{r.event.title}</td>
-                <td>
-                  <Link href={`/sky?mode=detail&e=${r.event.id}&star=${starDeepLinkId(stars, r.star!.index)}`}>
-                    {r.star!.name}
-                  </Link>
-                </td>
-                <td className="nx-n">{formatDistance(r.star!.distLy, r.star!.distErrLy)}</td>
-                <td className="nx-n">{formatUTCDate(r.arrivalDate!)}</td>
-                <td className="nx-n">{formatDaysFromNow(r.arrivalDate!, now)}</td>
-                <td className="nx-n">{formatCount(estimateStarsWithin(r.currentRadiusLy).estimate)}</td>
-              </tr>
-            ))}
+            {soonRows.map((r) => {
+              // `r.star!.name` came from `displayName`, which falls back to
+              // a bare catalog id ("Gaia DR3 2877184645833112064") for a
+              // star with no proper name/Bayer/Flamsteed/Gliese
+              // designation — not something a reader can hold in their
+              // head. `starListLabel` swaps that for a short readable
+              // stand-in. Unlike the narrative star lists elsewhere on this
+              // site, this table doesn't also carry the original id as a
+              // `title` here — at up to `MAX_FULL_ROWS` rows, one more
+              // attribute per row (doubled again in the RSC payload this
+              // static page ships) is real weight, and the id isn't lost:
+              // it's still the `?star=` value in the row's own link.
+              const { label } = starListLabel(r.star!.name, r.star!.constellation, r.star!.spectralType, r.star!.ci);
+              return (
+                <tr key={r.event.id}>
+                  <td>{r.event.title}</td>
+                  <td>
+                    <Link href={`/sky?mode=detail&e=${r.event.id}&star=${starDeepLinkId(stars, r.star!.index)}`}>
+                      {label}
+                    </Link>
+                  </td>
+                  <td className="nx-n">{formatDistance(r.star!.distLy, r.star!.distErrLy)}</td>
+                  <td className="nx-n">
+                    {formatUTCDate(r.arrivalDate!)} ({formatDaysFromNow(r.arrivalDate!, now)})
+                  </td>
+                  <td className="nx-n">{formatCount(estimateStarsWithin(r.currentRadiusLy).estimate)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
