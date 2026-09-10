@@ -35,11 +35,17 @@ export default function DetailPanel({
   selectedIds,
   onToggle,
   selectedDetails,
+  focusStarNote,
 }: {
   events: EventWithRadius[];
   selectedIds: string[];
   onToggle: (id: string) => void;
   selectedDetails: SelectedEventDetail[];
+  /** Plain-English note for a deep-linked star that isn't drawn in this
+   * client's smaller catalog (Task 6b — moved here from a top-centre banner
+   * in SkyApp, which only existed there because that agent didn't own this
+   * file at the time). Null when there's nothing to say. */
+  focusStarNote: string | null;
 }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("all");
@@ -47,7 +53,14 @@ export default function DetailPanel({
   // cover the whole narrow viewport (and the HUD/canvas controls beneath
   // it); on md+ screens it is always the full left sidebar regardless of
   // this state (see the `md:` overrides below).
-  const [collapsed, setCollapsed] = useState(true);
+  //
+  // Task 6a: default collapsed, UNLESS the page was reached with an event
+  // already selected in the URL (a deep link from the landing page,
+  // `?mode=detail&e=...&star=...`) — a visitor who followed a link to see
+  // one specific star and event shouldn't land with the explanation hidden.
+  // Lazy `useState` initializer, so this only looks at `selectedIds` once,
+  // at mount — picking a second event later doesn't force it back open.
+  const [collapsed, setCollapsed] = useState(() => selectedIds.length === 0);
 
   const categories = useMemo(
     () => Array.from(new Set(events.map((e) => e.category))).sort(),
@@ -92,6 +105,12 @@ export default function DetailPanel({
       <div
         className={`min-h-0 flex-1 flex-col overflow-hidden ${collapsed ? "hidden" : "flex"} md:flex`}
       >
+        {focusStarNote && (
+          <div className="border-b border-[color:var(--hairline)] p-3 text-[11px] leading-relaxed text-[color:var(--foreground-dim)]">
+            {focusStarNote}
+          </div>
+        )}
+
         <div className="flex flex-col gap-2 border-b border-[color:var(--hairline)] p-3">
           <input
             value={query}
@@ -113,7 +132,15 @@ export default function DetailPanel({
               </option>
             ))}
           </select>
-          <div className="hidden text-[11px] text-[color:var(--foreground-faint)] md:block">
+          {/* Plain-language equivalent of the two fields' `title` tooltips
+              above (Task 5c — those never fire on touch): search filters by
+              name, the dropdown filters by category. Always visible, not
+              just on hover. */}
+          <div className="text-[11px] text-[color:var(--foreground-faint)]">
+            Type a name to search, or pick a category to filter. Pick up to {MAX_SELECTED} events below to see which
+            stars are seeing them.
+          </div>
+          <div className="text-[11px] text-[color:var(--foreground-faint)]">
             {selectedIds.length}/{MAX_SELECTED} selected
           </div>
         </div>
@@ -139,7 +166,7 @@ export default function DetailPanel({
                 </span>
               </div>
             ))}
-            <div className="pt-1 text-[10px] text-[color:var(--foreground-faint)]">
+            <div className="pt-1 text-[11px] text-[color:var(--foreground-faint)]">
               &ldquo;In view&rdquo; is the exact count in this site&rsquo;s catalog, which is missing most dim
               stars past about 100 light-years. &ldquo;In reality&rdquo; comes from a density model of the
               Milky Way — see{" "}

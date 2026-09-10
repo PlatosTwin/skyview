@@ -63,8 +63,35 @@ const EVENT_RING_PLANE_OPACITY = 0.7;
 
 /** Default camera direction (unit vector); distance is set per view via frameDefaultView(). */
 const DEFAULT_CAMERA_DIR = new THREE.Vector3(120, 90, 180).normalize();
-/** Full-mode default framing must keep at least this ring comfortably on screen (spec #4). */
-const DEFAULT_FRAME_RADIUS_LY = 50_000;
+/**
+ * Full-mode default framing must keep at least this ring comfortably on
+ * screen. Deliberately framed on *human history*, not the site's full
+ * million-year extent (the old default, 50,000 ly, put the Common Era ring
+ * at just 4% of the frame - a knot of pixels at the centre while the screen
+ * filled with dwarf spheroidals and globular clusters, none of which is
+ * what the site is about). 10,000 ly comfortably covers every event the
+ * landing page links to (the earliest is Egypt's unification, ~5,125 ly)
+ * plus the whole Neolithic ring - farming, cities, writing - so the first
+ * thing a visitor sees is the human story, not deep time. Deep time is
+ * still one deliberate step away: see `zoomToDeepTime()`.
+ */
+const DEFAULT_FRAME_RADIUS_LY = 10_000;
+/** The far end of the site's whole timeline (see epochs.ts's "deep" epoch) -
+ * the destination of the explicit "zoom out to deep time" move (`zoomToDeepTime()`),
+ * never the starting view. */
+const DEEP_TIME_RADIUS_LY = 1_000_000;
+/** Tap/click selection tuning. A tap is only treated as "select the nearest
+ * star" (rather than the end of an orbit drag) when it barely moved and was
+ * quick - see handlePointerUp. */
+const TAP_MOVE_THRESHOLD_PX = 8;
+const TAP_MAX_DURATION_MS = 500;
+/** Selection uses a slightly larger pixel radius than hover: it runs a full
+ * (non-subsampled) scan once per tap rather than every pointer move, so the
+ * extra accuracy is free, and touch taps are less precise than a mouse. */
+const SELECT_PIXEL_RADIUS = 22;
+/** Keyboard camera control step sizes (Task 5a: arrow-key orbit, +/- zoom). */
+const KEY_ORBIT_STEP_RAD = (4 * Math.PI) / 180;
+const KEY_ZOOM_FACTOR = 0.9;
 
 type LabelKind = "epoch" | "region" | "event" | "earth";
 
@@ -229,6 +256,8 @@ export class SkyRenderer {
   private maxStarDistLy = 0;
   private lastHoverQuery = 0;
   private onHover: ((info: HoverInfo | null) => void) | null = null;
+  private onSelect: ((info: HoverInfo | null) => void) | null = null;
+  private pointerDownInfo: { x: number; y: number; t: number; pointerId: number } | null = null;
   private disposed = false;
   private frameId = 0;
   private resizeObserver: ResizeObserver;
@@ -266,7 +295,17 @@ export class SkyRenderer {
       }),
     );
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    try {
+      this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    } catch {
+      // Nothing has touched the DOM yet at this point in the constructor -
+      // the canvas element a successful WebGLRenderer would have created is
+      // never appended below when this throws, and no listeners have been
+      // registered. Safe to just abort construction with a plain-English
+      // message; SkyCanvas catches this and shows a fallback instead of a
+      // half-built renderer (Task 5e).
+      throw new Error("This device or browser can't display the 3D star map. WebGL did not start.");
+    }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
     this.renderer.setClearColor(new THREE.Color("#07080c"), 1);
     // CSS drives the canvas's layout size; setSize(w,h,false) below only ever
@@ -324,7 +363,16 @@ export class SkyRenderer {
     document.addEventListener("visibilitychange", this.visibilityHandler);
 
     this.renderer.domElement.addEventListener("pointermove", this.handlePointerMove);
-    this.renderer.domElement.addEventListener("pointerleave", () => this.onHover?.(null));
+    this.renderer.domElement.addEventListener("pointerleave", this.handlePointerLeave);
+    // Task 2 (Critical): a tap does not reliably fire pointermove first, so
+    // hover alone leaves every star anonymous on touch. down/up (rather than
+    // "click", which fires late/inconsistently after touch, and never
+    // distinguishes a drag from a tap on its own) gives an explicit,
+    // reliable tap/click detector for both mouse and touch - see
+    // handlePointerUp for the actual tap-vs-drag test.
+    this.renderer.domElement.addEventListener("pointerdown", this.handlePointerDown);
+    this.renderer.domElement.addEventListener("pointerup", this.handlePointerUp);
+    this.renderer.domElement.addEventListener("pointercancel", this.handlePointerCancel);
 
     this.loop();
 
@@ -335,6 +383,13 @@ export class SkyRenderer {
 
   setHoverCallback(cb: (info: HoverInfo | null) => void) {
     this.onHover = cb;
+  }
+
+  /** Called with the nearest star to a tap/click (Task 1a/1b), or null when
+   * the tap didn't land near any star (which the caller treats as "dismiss
+   * whatever selection card is open"). */
+  setSelectCallback(cb: (info: HoverInfo | null) => void) {
+    this.onSelect = cb;
   }
 
   /**
@@ -365,15 +420,16 @@ export class SkyRenderer {
 
   /**
    * Distance (scene units) along the default view direction that keeps the
-   * DEFAULT_FRAME_RADIUS_LY ring comfortably inside the camera frustum —
-   * spec #4: Full mode on load must show at least the 50,000 ly ring, with
-   * the haze's disc structure reading as a galaxy rather than a blob.
+   * DEFAULT_FRAME_RADIUS_LY ring comfortably inside the camera frustum -
+   * Full mode on load must show at least that ring, with the haze's disc
+   * structure reading as a galaxy rather than a blob.
    */
   private defaultCameraDistance(): number {
     const rp = projectRadius(DEFAULT_FRAME_RADIUS_LY, this.scaleMode);
     return Math.max(rp * 2.6, 200);
   }
 
+  /** The human-history default view (see DEFAULT_FRAME_RADIUS_LY). Also what "R" and the HUD's own reset control return to. */
   resetCamera() {
     this.camera.position.copy(DEFAULT_CAMERA_DIR).multiplyScalar(this.defaultCameraDistance());
     this.controls.target.set(0, 0, 0);
@@ -389,6 +445,73 @@ export class SkyRenderer {
     this.camera.position.copy(dir.multiplyScalar(dist));
     this.controls.update();
     this.forceLabelLayout = true;
+  }
+
+  /**
+   * Task 3's explicit "zoom out to a million years" move: a deliberate step
+   * away from the human-history default, never the starting view. Just a
+   * named entry point onto the existing focusOnRadius framing logic.
+   */
+  zoomToDeepTime() {
+    this.focusOnRadius(DEEP_TIME_RADIUS_LY);
+  }
+
+  /**
+   * Rotates the camera around the current orbit target by a keyboard-sized
+   * step (Task 5a). Deliberately not OrbitControls' own built-in keyboard
+   * handling (`listenToKeyEvents`): that binds the arrow keys to *panning*
+   * (translating both camera and target), which would drag the view's
+   * centre away from Earth - every ring and every label anchor in this app
+   * assumes the target stays at the origin. This orbits instead: same
+   * spherical-coordinates approach OrbitControls uses internally for a drag,
+   * just driven by a keypress instead of a pointer delta.
+   */
+  orbitByKeyboard(dTheta: number, dPhi: number) {
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    const spherical = new THREE.Spherical().setFromVector3(offset);
+    spherical.theta -= dTheta;
+    spherical.phi = THREE.MathUtils.clamp(spherical.phi + dPhi, 1e-3, Math.PI - 1e-3);
+    spherical.makeSafe();
+    offset.setFromSpherical(spherical);
+    this.camera.position.copy(this.controls.target).add(offset);
+    this.controls.update();
+    this.forceLabelLayout = true;
+  }
+
+  /** Dollies the camera toward/away from the target by a keyboard-sized step
+   * (+/- keys, Task 5a), clamped to the same min/max distance as scroll-zoom. */
+  zoomByKeyboard(factor: number) {
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    const length = THREE.MathUtils.clamp(
+      offset.length() * factor,
+      this.controls.minDistance,
+      this.controls.maxDistance,
+    );
+    offset.setLength(length);
+    this.camera.position.copy(this.controls.target).add(offset);
+    this.controls.update();
+    this.forceLabelLayout = true;
+  }
+
+  /** Convenience wrappers so SkyApp's keydown handler doesn't need to know
+   * step sizes or signs - see KEY_ORBIT_STEP_RAD / KEY_ZOOM_FACTOR. */
+  orbitLeft() {
+    this.orbitByKeyboard(-KEY_ORBIT_STEP_RAD, 0);
+  }
+  orbitRight() {
+    this.orbitByKeyboard(KEY_ORBIT_STEP_RAD, 0);
+  }
+  orbitUp() {
+    this.orbitByKeyboard(0, -KEY_ORBIT_STEP_RAD);
+  }
+  orbitDown() {
+    this.orbitByKeyboard(0, KEY_ORBIT_STEP_RAD);
+  }
+  zoomInStep() {
+    this.zoomByKeyboard(KEY_ZOOM_FACTOR);
+  }
+  zoomOutStep() {
+    this.zoomByKeyboard(1 / KEY_ZOOM_FACTOR);
   }
 
   setStars(stars: StarCatalog) {
@@ -886,18 +1009,61 @@ export class SkyRenderer {
     this.queryHover(e.clientX, e.clientY);
   };
 
-  private queryHover(clientX: number, clientY: number) {
-    if (!this.stars || this.subsampleIndices.length === 0) {
-      this.onHover?.(null);
-      return;
-    }
+  private handlePointerLeave = () => {
+    this.onHover?.(null);
+  };
+
+  private handlePointerDown = (e: PointerEvent) => {
+    this.pointerDownInfo = { x: e.clientX, y: e.clientY, t: performance.now(), pointerId: e.pointerId };
+  };
+
+  /**
+   * Task 1a/2: treats a pointer up as a tap/click selection only when it
+   * barely moved and was quick since the matching pointerdown - otherwise
+   * every OrbitControls drag (which fires the same down/up pair) would also
+   * try to select whatever star happened to be under the pointer where it
+   * was released. Fires on both mouse and touch (pointer events unify
+   * them), which is what actually fixes touch star identification: there is
+   * no separate touch-only code path to fall out of sync with this one.
+   */
+  private handlePointerUp = (e: PointerEvent) => {
+    const info = this.pointerDownInfo;
+    this.pointerDownInfo = null;
+    if (!info || info.pointerId !== e.pointerId) return;
+    const dx = e.clientX - info.x;
+    const dy = e.clientY - info.y;
+    const dt = performance.now() - info.t;
+    if (dx * dx + dy * dy > TAP_MOVE_THRESHOLD_PX * TAP_MOVE_THRESHOLD_PX || dt > TAP_MAX_DURATION_MS) return;
+    this.querySelect(e.clientX, e.clientY);
+  };
+
+  private handlePointerCancel = () => {
+    this.pointerDownInfo = null;
+  };
+
+  private screenToNdcRect(clientX: number, clientY: number): { mx: number; my: number; rect: DOMRect } | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
     const mx = clientX - rect.left;
     const my = clientY - rect.top;
-    if (mx < 0 || my < 0 || mx > rect.width || my > rect.height) {
-      this.onHover?.(null);
-      return;
-    }
+    if (mx < 0 || my < 0 || mx > rect.width || my > rect.height) return null;
+    return { mx, my, rect };
+  }
+
+  /**
+   * Nearest-star lookup shared by hover (every pointer move, subsampled for
+   * speed) and tap/click selection (once per tap, full scan for accuracy -
+   * see `pixelRadius`/`indices`). Returns the star index, its distance, and
+   * where it landed on screen, or null when nothing was close enough.
+   */
+  private findNearestStar(
+    clientX: number,
+    clientY: number,
+    opts: { indices?: Int32Array; pixelRadius: number },
+  ): { index: number; distLy: number; mag: number; screenX: number; screenY: number } | null {
+    if (!this.stars) return null;
+    const hit = this.screenToNdcRect(clientX, clientY);
+    if (!hit) return null;
+    const { mx, my, rect } = hit;
 
     const stars = this.stars;
     const scale = this.scaleMode;
@@ -908,9 +1074,11 @@ export class SkyRenderer {
     let bestIndex = -1;
     let bestScreen: [number, number] = [0, 0];
 
+    const indices = opts.indices;
+    const count = indices ? indices.length : stars.n;
     const v = new THREE.Vector3();
-    for (let s = 0; s < this.subsampleIndices.length; s++) {
-      const i = this.subsampleIndices[s];
+    for (let s = 0; s < count; s++) {
+      const i = indices ? indices[s] : s;
       const x = stars.pos[i * 3];
       const y = stars.pos[i * 3 + 1];
       const z = stars.pos[i * 3 + 2];
@@ -931,18 +1099,38 @@ export class SkyRenderer {
       }
     }
 
-    if (bestIndex >= 0 && bestDist <= HOVER_PIXEL_RADIUS * HOVER_PIXEL_RADIUS) {
-      this.onHover?.({
-        index: bestIndex,
-        name: "",
-        distLy: stars.dist[bestIndex],
-        mag: stars.mag[bestIndex],
-        screenX: bestScreen[0],
-        screenY: bestScreen[1],
-      });
-    } else {
+    if (bestIndex < 0 || bestDist > opts.pixelRadius * opts.pixelRadius) return null;
+    return { index: bestIndex, distLy: stars.dist[bestIndex], mag: stars.mag[bestIndex], screenX: bestScreen[0], screenY: bestScreen[1] };
+  }
+
+  private queryHover(clientX: number, clientY: number) {
+    if (!this.stars || this.subsampleIndices.length === 0) {
       this.onHover?.(null);
+      return;
     }
+    const hit = this.findNearestStar(clientX, clientY, {
+      indices: this.subsampleIndices,
+      pixelRadius: HOVER_PIXEL_RADIUS,
+    });
+    this.onHover?.(hit ? { ...hit, name: "" } : null);
+  }
+
+  /**
+   * Same lookup as hover, but over every star rather than the ~6,000-point
+   * hover subsample - this only runs once per tap/click, not on every
+   * pointer move, so the extra cost is a non-issue, and a deliberate click
+   * deserves to land on the actual nearest star (Task 1c: accuracy) rather
+   * than whichever subsampled point happened to be close. A miss (no star
+   * under the tap) reports null, which the caller treats as "dismiss the
+   * open selection card" - tapping empty sky clears the answer.
+   */
+  private querySelect(clientX: number, clientY: number) {
+    if (!this.stars) {
+      this.onSelect?.(null);
+      return;
+    }
+    const hit = this.findNearestStar(clientX, clientY, { pixelRadius: SELECT_PIXEL_RADIUS });
+    this.onSelect?.(hit ? { ...hit, name: "" } : null);
   }
 
   private refreshObstacleRects() {
@@ -1395,6 +1583,11 @@ export class SkyRenderer {
     cancelAnimationFrame(this.frameId);
     this.resizeObserver.disconnect();
     document.removeEventListener("visibilitychange", this.visibilityHandler);
+    this.renderer.domElement.removeEventListener("pointermove", this.handlePointerMove);
+    this.renderer.domElement.removeEventListener("pointerleave", this.handlePointerLeave);
+    this.renderer.domElement.removeEventListener("pointerdown", this.handlePointerDown);
+    this.renderer.domElement.removeEventListener("pointerup", this.handlePointerUp);
+    this.renderer.domElement.removeEventListener("pointercancel", this.handlePointerCancel);
     this.controls.dispose();
     this.clearGroup(this.epochGroup);
     this.clearGroup(this.regionGroup);

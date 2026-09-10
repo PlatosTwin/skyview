@@ -19,6 +19,8 @@ export default function SkyCanvas({
   highlightMap,
   focusStar,
   onHover,
+  onSelect,
+  onRendererError,
   rendererRef,
 }: {
   stars: StarCatalog;
@@ -33,6 +35,13 @@ export default function SkyCanvas({
   highlightMap: Map<number, number> | null;
   focusStar: number | null;
   onHover: (info: HoverInfo | null) => void;
+  /** Nearest star to a tap/click, or null when the tap missed every star
+   * (Task 1a/2 — the click/tap analogue of onHover). */
+  onSelect: (info: HoverInfo | null) => void;
+  /** Called once, with a plain-English message, if the SkyRenderer
+   * constructor throws (Task 5e — no WebGL, or WebGL context creation
+   * failed) instead of leaving a half-built renderer around. */
+  onRendererError?: (message: string) => void;
   rendererRef: React.MutableRefObject<SkyRenderer | null>;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -45,7 +54,13 @@ export default function SkyCanvas({
     // runs once (empty deps), so `scale` here is its mount-time value, not
     // a live binding; later changes flow through the setScaleMode effect
     // below instead.
-    const renderer = new SkyRenderer(el, scale);
+    let renderer: SkyRenderer;
+    try {
+      renderer = new SkyRenderer(el, scale);
+    } catch (err) {
+      onRendererError?.(err instanceof Error ? err.message : String(err));
+      return;
+    }
     rendererRef.current = renderer;
     return () => {
       renderer.dispose();
@@ -57,6 +72,10 @@ export default function SkyCanvas({
   useEffect(() => {
     rendererRef.current?.setHoverCallback(onHover);
   }, [onHover, rendererRef]);
+
+  useEffect(() => {
+    rendererRef.current?.setSelectCallback(onSelect);
+  }, [onSelect, rendererRef]);
 
   useEffect(() => {
     rendererRef.current?.setStars(stars);

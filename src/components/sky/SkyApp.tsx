@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import {
-  loadStarsBrowser,
+  parseStarsBin,
   displayName,
   shellIndices,
   buildStarIdLookup,
@@ -11,24 +11,35 @@ import {
   fetchStarsBinCount,
   type StarCatalog,
   type StarIdLookup,
+  type StarsNamesFile,
 } from "@/lib/stars";
-import { jdNowUTC, toJD, lightYearsSince } from "@/lib/time";
-import { epochRanges, type ResolvedEpochRange } from "@/lib/horizon";
+import { jdNowUTC, toJD, lightYearsSince, yearStarIsSeeing, type SeenYear } from "@/lib/time";
+import { epochRanges, type ResolvedEpochRange, type ArrivalStar } from "@/lib/horizon";
 import { estimateStarsWithin, estimateStarsInShell } from "@/lib/census";
 import { EVENTS } from "@/data/events";
 import SkyCanvas from "./SkyCanvas";
 import { SkyRenderer, type EventSphereSpec, type HoverInfo } from "./SkyRenderer";
 import { loadModelHaze, type ModelHaze } from "./modelHaze";
+import { fetchWithProgress, combineProgress, type ProgressState } from "./progressFetch";
 import HUD, { type EpochLegendRow } from "./HUD";
 import DetailPanel, { type EventWithRadius, type SelectedEventDetail } from "./DetailPanel";
 import HelpOverlay from "./HelpOverlay";
 import Tooltip from "./Tooltip";
+import StarCard, { type StarCardEventRelation } from "./StarCard";
 import type { Region, RingsMode, ScaleMode, SkyMode } from "./types";
 
 const MAX_SELECTED = 6;
 const RINGS_STORAGE_KEY = "sky:rings";
 const HAZE_STORAGE_KEY = "sky:haze";
 const LEGEND_COLLAPSED_STORAGE_KEY = "sky:legendCollapsed";
+/** Task 1b: how close an event's current light-travel radius has to be to a
+ * clicked star's own distance before the star card mentions it — "arriving
+ * right now" (light-years, ~= years, of slop either way) and "recently
+ * arrived" (an event whose light passed this star within roughly the last
+ * half-century). Anything farther off than that isn't a meaningful
+ * coincidence worth calling out. */
+const EVENT_ARRIVING_TOLERANCE_LY = 3;
+const EVENT_RECENT_WINDOW_LY = 50;
 // Owner feedback: the epoch legend "needs to be smaller... and collapsible" —
 // default it collapsed on narrow (pre-md, <768px) viewports where a fixed
 // ~300px panel would otherwise eat most of the screen, expanded on desktop.
@@ -64,6 +75,39 @@ function epochForDist(dist: number, epochs: ResolvedEpochRange[]): string | null
   return null;
 }
 
+/** Builds the same shape horizon.ts's `arrivalsForDay` constructs per star,
+ * for one arbitrary index (that file doesn't export a standalone per-index
+ * helper) — used for the star-selection card (Task 1). */
+function starInfoFromIndex(stars: StarCatalog, i: number): ArrivalStar {
+  const nameIdx = stars.nameIdx[i];
+  const named = nameIdx >= 0 ? stars.names.named[nameIdx] : undefined;
+  return {
+    index: i,
+    name: displayName(stars, i),
+    distLy: stars.dist[i],
+    distErrLy: Number.isNaN(stars.distErr[i]) ? null : stars.distErr[i],
+    constellation: named?.con,
+    spectralType: named?.spect,
+  };
+}
+
+/** Task 1b: the nearest event (by light-travel radius) to a clicked star's
+ * own distance, if any lands within the "arriving now" / "recently arrived"
+ * window — reuses `eventsWithRadius`, the same radius the event browser and
+ * highlight shells already compute, rather than a second calculation. */
+function eventRelationForStar(
+  distLy: number,
+  events: EventWithRadius[],
+): StarCardEventRelation | null {
+  let best: StarCardEventRelation | null = null;
+  for (const event of events) {
+    const deltaLy = event.radiusLy - distLy;
+    if (deltaLy < -EVENT_ARRIVING_TOLERANCE_LY || deltaLy > EVENT_RECENT_WINDOW_LY) continue;
+    if (!best || Math.abs(deltaLy) < Math.abs(best.deltaLy)) best = { event, deltaLy };
+  }
+  return best;
+}
+
 export default function SkyApp() {
   const router = useRouter();
   const pathname = usePathname();
@@ -73,6 +117,21 @@ export default function SkyApp() {
   const [regions, setRegions] = useState<Region[] | null>(null);
   const [modelHaze, setModelHaze] = useState<ModelHaze | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Task 4: real progress for the catalog download (stars.bin + names.json),
+  // reported as bytes stream in via fetchWithProgress. Null until the first
+  // byte of either arrives.
+  const [loadProgress, setLoadProgress] = useState<ProgressState | null>(null);
+  // Task 5e: set if the SkyRenderer constructor throws (no WebGL, or WebGL
+  // context creation failed) — replaces the visualizer with a plain-English
+  // fallback instead of a half-built renderer.
+  const [rendererError, setRendererError] = useState<string | null>(null);
+  // Task 1: the star a click/tap most recently landed on, persisted until
+  // dismissed (unlike `hover`, which clears the moment the pointer moves).
+  // Deliberately not URL-synced — unlike `focusStarId` (a deep link from
+  // another page), this is a lightweight "what am I looking at" answer, not
+  // a shareable destination, and tying it to the same mechanism would also
+  // re-trigger `focusOnRadius`'s camera reframing on every casual click.
+  const [selectedStar, setSelectedStar] = useState<HoverInfo | null>(null);
   // Full server catalog's star count (stars-full.bin, read via a 12-byte
   // Range request — see fetchStarsBinCount), next to `stars.n` (the client
   // subset actually drawn). Null until that tiny fetch resolves; the HUD
@@ -128,11 +187,37 @@ export default function SkyApp() {
 
   useEffect(() => {
     let cancelled = false;
-    loadStarsBrowser()
-      .then((s) => {
+
+    // Task 4: stream stars.bin + stars-names.json (the two files gating
+    // first paint — see the `stars && regions` render check below) with
+    // real byte progress, instead of the flat "Loading catalog…" that used
+    // to give no indication a multi-megabyte download was even moving.
+    // model-stars.bin (the haze) is fetched separately below and is NOT
+    // part of this gate — it was already non-blocking (the visualization
+    // renders as soon as `stars` and `regions` resolve, and the haze layer
+    // attaches whenever it happens to finish, via SkyCanvas's own effect),
+    // it just had no progress of its own either.
+    const progressParts = new Map<string, ProgressState>();
+    const reportProgress = () => {
+      if (!cancelled) setLoadProgress(combineProgress(progressParts));
+    };
+    Promise.all([
+      fetchWithProgress("/data/stars.bin", (s) => {
+        progressParts.set("stars", s);
+        reportProgress();
+      }),
+      fetchWithProgress("/data/stars-names.json", (s) => {
+        progressParts.set("names", s);
+        reportProgress();
+      }),
+    ])
+      .then(([starsBuf, namesBuf]) => {
+        const names = JSON.parse(new TextDecoder().decode(namesBuf)) as StarsNamesFile;
+        const s = parseStarsBin(starsBuf, names);
         if (!cancelled) setStars(s);
       })
       .catch((e) => !cancelled && setLoadError(String(e)));
+
     // Best-effort: a 12-byte Range request for the full server catalog's
     // header, purely for the HUD's honest "drawn here, of N in the full
     // catalog" line. Never blocks or fails the main catalog load — if it
@@ -141,6 +226,7 @@ export default function SkyApp() {
     fetchStarsBinCount()
       .then((n) => !cancelled && setFullCatalogCount(n))
       .catch(() => {});
+    // Small (tens of KB) — not worth its own progress tracking.
     fetch("/data/regions.json")
       .then((r) => r.json())
       .then((r: Region[]) => {
@@ -305,7 +391,11 @@ export default function SkyApp() {
   }, []);
 
   const onHover = useCallback((info: HoverInfo | null) => setHover(info), []);
-
+  // Task 1a/2: the click/tap analogue of onHover — the nearest star to a
+  // tap or click, or null when the tap missed every star (which the
+  // renderer also reports on a tap that hits empty sky, so tapping
+  // elsewhere dismisses whatever card is open).
+  const onSelect = useCallback((info: HoverInfo | null) => setSelectedStar(info), []);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -315,15 +405,36 @@ export default function SkyApp() {
         setHelpOpen((v) => !v);
       } else if (e.key === "r" || e.key === "R") {
         rendererRef.current?.resetCamera();
+      } else if (e.key === "0") {
+        rendererRef.current?.zoomToDeepTime();
       } else if (e.key === "g" || e.key === "G") {
         setRingsMode((v) => (v === "flat" ? "plane" : v === "plane" ? "off" : "flat"));
       } else if (e.key === "h" || e.key === "H") {
         setHazeOn((v) => !v);
       } else if (e.key === "l" || e.key === "L") {
         setLegendCollapsed((v) => !v);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        rendererRef.current?.orbitLeft();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        rendererRef.current?.orbitRight();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        rendererRef.current?.orbitUp();
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        rendererRef.current?.orbitDown();
+      } else if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        rendererRef.current?.zoomInStep();
+      } else if (e.key === "-" || e.key === "_") {
+        e.preventDefault();
+        rendererRef.current?.zoomOutStep();
       } else if (e.key === "Escape") {
         setSelectedIds([]);
         setFocusStarId(null);
+        setSelectedStar(null);
         setHelpOpen(false);
       }
     };
@@ -338,10 +449,36 @@ export default function SkyApp() {
       : undefined;
   const hoverEpoch = hover ? epochForDist(hover.distLy, epochs) : null;
 
+  // Task 1: the persistent star-selection card's derived data. `selectedStar`
+  // only carries an index/distance/screen position (SkyRenderer.HoverInfo);
+  // everything the card actually shows is derived here, the same way hover's
+  // tooltip fields are derived above.
+  const selectedStarInfo = useMemo<ArrivalStar | null>(() => {
+    if (!selectedStar || !stars) return null;
+    return starInfoFromIndex(stars, selectedStar.index);
+  }, [selectedStar, stars]);
+
+  // Task 1c: honestly widens to a year range when this star's own catalogued
+  // distance error is large enough to actually shift the answer.
+  const selectedStarYear = useMemo<SeenYear | null>(() => {
+    if (!selectedStarInfo) return null;
+    return yearStarIsSeeing(selectedStarInfo.distLy, selectedStarInfo.distErrLy, jdNow);
+  }, [selectedStarInfo, jdNow]);
+
+  // Task 1b: mention an event only when its light is arriving at, or
+  // recently arrived at, this exact star.
+  const selectedStarEventRelation = useMemo<StarCardEventRelation | null>(() => {
+    if (!selectedStarInfo) return null;
+    return eventRelationForStar(selectedStarInfo.distLy, eventsWithRadius);
+  }, [selectedStarInfo, eventsWithRadius]);
+
   // Plain-English note for a deep-linked star that is real in the full
   // server catalog but genuinely absent from this smaller client one (see
   // `focusStarNotFound` above) — shown instead of either failing silently
   // or, worse, highlighting an unrelated star at the same array position.
+  // Task 6b: rendered inside DetailPanel (which this agent now owns), not as
+  // its own top-centre banner — it belongs with the rest of the event/star
+  // context, not floating separately.
   const focusStarNote = useMemo(() => {
     if (!focusStarNotFound || !stars) return null;
     const drawn = stars.n.toLocaleString("en-US");
@@ -352,16 +489,85 @@ export default function SkyApp() {
     return `That star is too faint to draw here. This map only draws ${drawn} stars${suffix}. The event you picked is still selected below.`;
   }, [focusStarNotFound, stars, fullCatalogCount]);
 
-  // The note above is a `[data-sky-obstacle]` rect like the HUD panels, so
-  // it should push star labels out of the way the same way they do — nudge
-  // the renderer rather than wait for its own periodic obstacle refresh.
+  // The note above and the star-selection card are both `[data-sky-obstacle]`
+  // rects like the HUD panels, so they should push star labels out of the
+  // way the same way — nudge the renderer rather than wait for its own
+  // periodic obstacle refresh.
   useEffect(() => {
     rendererRef.current?.requestLabelRelayout();
-  }, [focusStarNote]);
+  }, [focusStarNote, selectedStarInfo]);
+
+  // Task 5b: a persistent, visually-hidden description of what the view
+  // currently shows, for screen-reader users (the canvas itself has no text
+  // alternative at all otherwise). Updates as the same state that drives the
+  // visible UI changes.
+  const canvasDescription = useMemo(() => {
+    if (!stars) return "The star map is loading.";
+    const parts: string[] = [
+      mode === "full"
+        ? `3D map showing ${stars.n.toLocaleString("en-US")} stars and other objects at once.`
+        : `3D map in detail mode, with ${stars.n.toLocaleString("en-US")} stars available to pick events and see which ones are seeing them.`,
+    ];
+    if (selectedDetails.length > 0) {
+      parts.push(
+        `${selectedDetails.length} event${selectedDetails.length === 1 ? "" : "s"} selected: ${selectedDetails
+          .map((d) => d.title)
+          .join(", ")}.`,
+      );
+    }
+    if (focusStarIndex !== null) {
+      parts.push(`Focused on ${displayName(stars, focusStarIndex)}.`);
+    } else if (focusStarNotFound) {
+      parts.push("The linked star is not drawn in this view.");
+    }
+    if (selectedStarInfo && selectedStarYear) {
+      parts.push(
+        `Selected star: ${selectedStarInfo.name}, about ${selectedStarInfo.distLy.toFixed(1)} light-years away, seeing Earth around ${selectedStarYear.year}.`,
+      );
+    }
+    return parts.join(" ");
+  }, [stars, mode, selectedDetails, focusStarIndex, focusStarNotFound, selectedStarInfo, selectedStarYear]);
+
+  // Task 4: plain-English progress label from the streamed byte counts —
+  // a percent when the server told us the total size, otherwise the raw
+  // megabytes downloaded so far (still far better than no indication at all).
+  const loadingLabel = useMemo(() => {
+    if (loadError) return `Failed to load catalog: ${loadError}`;
+    if (!loadProgress || loadProgress.loaded === 0) return "Loading catalog…";
+    if (loadProgress.total) {
+      const pct = Math.min(100, Math.round((loadProgress.loaded / loadProgress.total) * 100));
+      return `Loading catalog… ${pct}%`;
+    }
+    return `Loading catalog… ${(loadProgress.loaded / 1_000_000).toFixed(1)} MB so far`;
+  }, [loadError, loadProgress]);
+  const loadingPct =
+    loadProgress?.total && loadProgress.total > 0
+      ? Math.min(100, (loadProgress.loaded / loadProgress.total) * 100)
+      : null;
 
   return (
     <div className="relative flex-1 min-h-0 overflow-hidden">
-      {stars && regions ? (
+      {/* Task 5b: text alternative for the canvas — the map itself has no
+          other way for a screen reader to know what it's currently showing. */}
+      <div aria-live="polite" className="sr-only">
+        {canvasDescription}
+      </div>
+      {rendererError ? (
+        // Task 5e: no WebGL, or WebGL context creation failed — plain-English
+        // fallback instead of a half-built renderer.
+        <div className="flex h-full items-center justify-center px-6 text-center text-sm text-[color:var(--foreground-dim)]">
+          <div className="max-w-sm">
+            <p>{rendererError}</p>
+            <p className="mt-2">
+              You can still read about how this site works on the{" "}
+              <a href="/about" className="underline hover:text-[color:var(--foreground)]">
+                About
+              </a>{" "}
+              page.
+            </p>
+          </div>
+        </div>
+      ) : stars && regions ? (
         <>
           <SkyCanvas
             stars={stars}
@@ -376,6 +582,8 @@ export default function SkyApp() {
             highlightMap={highlightMap}
             focusStar={focusStarIndex}
             onHover={onHover}
+            onSelect={onSelect}
+            onRendererError={setRendererError}
             rendererRef={rendererRef}
           />
           <HUD
@@ -397,6 +605,8 @@ export default function SkyApp() {
             legendDetails={legendDetails}
             onLegendDetailsChange={setLegendDetails}
             onLegendResize={onLegendResize}
+            onResetView={() => rendererRef.current?.resetCamera()}
+            onZoomDeepTime={() => rendererRef.current?.zoomToDeepTime()}
           />
           {mode === "detail" && (
             <div className="absolute inset-y-0 left-0">
@@ -405,17 +615,8 @@ export default function SkyApp() {
                 selectedIds={selectedIds}
                 onToggle={toggleEvent}
                 selectedDetails={selectedDetails}
+                focusStarNote={focusStarNote}
               />
-            </div>
-          )}
-          {mode === "detail" && focusStarNote && (
-            <div className="pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center px-4">
-              <div
-                data-sky-obstacle
-                className="pointer-events-auto max-w-sm rounded border border-[color:var(--hairline)] bg-[color:var(--background)]/90 px-3 py-2 text-center text-xs leading-relaxed text-[color:var(--foreground-dim)] backdrop-blur-sm"
-              >
-                {focusStarNote}
-              </div>
             </div>
           )}
           {hover && (
@@ -428,11 +629,28 @@ export default function SkyApp() {
               constellation={hoverCon}
             />
           )}
+          {selectedStarInfo && selectedStarYear && (
+            <StarCard
+              star={selectedStarInfo}
+              year={selectedStarYear}
+              eventRelation={selectedStarEventRelation}
+              onClose={() => setSelectedStar(null)}
+              onCenter={() => rendererRef.current?.focusOnRadius(selectedStarInfo.distLy)}
+            />
+          )}
           {helpOpen && <HelpOverlay onClose={() => setHelpOpen(false)} />}
         </>
       ) : (
-        <div className="flex h-full items-center justify-center text-sm text-[color:var(--foreground-faint)]">
-          {loadError ? `Failed to load catalog: ${loadError}` : "Loading catalog…"}
+        <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-sm text-[color:var(--foreground-faint)]">
+          <div>{loadingLabel}</div>
+          {!loadError && (
+            <div className="h-1 w-48 overflow-hidden rounded-full bg-[color:var(--hairline)]">
+              <div
+                className="h-full bg-[color:var(--foreground-dim)] transition-[width]"
+                style={{ width: `${loadingPct ?? 15}%` }}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

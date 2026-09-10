@@ -75,6 +75,8 @@ export default function HUD({
   legendDetails,
   onLegendDetailsChange,
   onLegendResize,
+  onResetView,
+  onZoomDeepTime,
 }: {
   mode: SkyMode;
   onModeChange: (m: SkyMode) => void;
@@ -102,6 +104,11 @@ export default function HUD({
    * expand, details toggle) so the label-collision pass can react before
    * its own next periodic obstacle-rect refresh. */
   onLegendResize?: () => void;
+  /** Returns the camera to the human-history default view (Task 3). */
+  onResetView: () => void;
+  /** Task 3's deliberate, discoverable "zoom out to a million years" move —
+   * never the starting view. */
+  onZoomDeepTime: () => void;
 }) {
   const legendRef = useRef<HTMLDivElement>(null);
 
@@ -159,6 +166,36 @@ export default function HUD({
             </button>
           ))}
         </div>
+
+        {/* Task 5c: these rows' `title` tooltips (below) never fire on touch
+            and rarely fire on desktop — the plain-language equivalent for
+            every control on this panel lives in the help overlay (the "?"
+            button, top right), which is reachable by tap. An inline caption
+            per row was tried and reverted: on a phone this panel already
+            fills most of the screen, and doubling its height pushed it into
+            the star-selection card below (Task 1) instead of fixing the
+            actual problem. */}
+        <div
+          className="flex items-center justify-between gap-2 border-t border-[color:var(--hairline)] pt-2 text-[color:var(--foreground-dim)]"
+          title="Frame this map on human history (the default), or zoom out to the full 1,000,000-year scale. Key: 0"
+        >
+          <span>View</span>
+          <div className="flex gap-1">
+            <button
+              onClick={onResetView}
+              className="rounded border border-[color:var(--hairline)] px-1.5 py-0.5 text-[color:var(--foreground-dim)] hover:text-[color:var(--foreground)]"
+            >
+              Human history
+            </button>
+            <button
+              onClick={onZoomDeepTime}
+              className="rounded border border-[color:var(--hairline)] px-1.5 py-0.5 text-[color:var(--foreground-dim)] hover:text-[color:var(--foreground)]"
+            >
+              Deep time
+            </button>
+          </div>
+        </div>
+
         <div
           className="flex items-center gap-2 border-t border-[color:var(--hairline)] pt-2 text-[color:var(--foreground-dim)]"
           title="Log squeezes far distances so near and far stars fit on one screen. Linear shows true proportions."
@@ -167,7 +204,6 @@ export default function HUD({
           <button
             onClick={() => onScaleChange(scale === "linear" ? "log" : "linear")}
             className="rounded border border-[color:var(--hairline)] px-2 py-0.5 capitalize text-[color:var(--foreground)]"
-            title="Log squeezes far distances so near and far stars fit on one screen. Linear shows true proportions."
           >
             switch
           </button>
@@ -207,7 +243,7 @@ export default function HUD({
                   fires on touch) or the collapsible "Details" panel below —
                   this is the one place the "not real stars" disclaimer must
                   always be visible, per the site's own stated standard. */}
-              <span className="text-[10px] text-[color:var(--foreground-faint)]">
+              <span className="text-[11px] text-[color:var(--foreground-faint)]">
                 (not real stars)
               </span>
             </span>
@@ -298,7 +334,7 @@ export default function HUD({
                     </span>
                   </div>
                   {legendDetails && (
-                    <div className="pl-3.5 text-[10.5px] leading-snug text-[color:var(--foreground-faint)]">
+                    <div className="pl-3.5 text-[11px] leading-snug text-[color:var(--foreground-faint)]">
                       in this band: {formatCount(e.estimate.estimate)} · within {formatLy(e.maxLy)}:{" "}
                       {formatCount(e.cumulativeEstimate.estimate)} · {e.catalogued.toLocaleString("en-US")}{" "}
                       catalogued
@@ -309,7 +345,7 @@ export default function HUD({
             </div>
 
             {legendDetails && (
-              <div className="mt-1.5 flex flex-col gap-1 border-t border-[color:var(--hairline)] pt-1.5 text-[10px] text-[color:var(--foreground-faint)]">
+              <div className="mt-1.5 flex flex-col gap-1 border-t border-[color:var(--hairline)] pt-1.5 text-[11px] text-[color:var(--foreground-faint)]">
                 {hazeAvailable && (
                   <div>Faint haze: a random sample from a density model of the galaxy. Not real stars.</div>
                 )}
