@@ -4,12 +4,12 @@
     "name": "Galactic Centre (Sagittarius A*)",
     "type": "structure",
     "distLy": 26680,
-    "distErrLy": 424,
+    "distErrLy": 83.3,
     "l": 0,
     "b": 0,
     "radiusLy": 100,
     "note": "A huge black hole sits here. It marks the true center of the Milky Way, the point everything else orbits around.",
-    "source": "GRAVITY Collaboration (2019), Abuter et al., A&A 625, L10; R0 = 8.178 +/- 0.013(stat) +/- 0.022(sys) kpc"
+    "source": "GRAVITY Collaboration (2019), Abuter et al., A&A 625, L10; R0 = 8.178 +/- 0.013(stat) +/- 0.022(sys) kpc, combined in quadrature (~26 pc, ~83 ly)"
   },
   {
     "id": "mw-far-edge",
@@ -257,7 +257,7 @@
     "b": 14.97,
     "radiusLy": 25,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 4345702,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -10.26 -> L = 1.09e+6 Lsun x M/L_V ~ 2 -> M* ~ 2.17e+6 Msun; N = M* / 0.5 Msun"
   },
@@ -271,7 +271,7 @@
     "b": -14.09,
     "radiusLy": 21,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 3357840,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -9.98 -> L = 8.39e+5 Lsun x M/L_V ~ 2 -> M* ~ 1.68e+6 Msun; N = M* / 0.5 Msun"
   },
@@ -285,7 +285,7 @@
     "b": -5.01,
     "radiusLy": 6,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 2432540,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -9.63 -> L = 6.08e+5 Lsun x M/L_V ~ 2 -> M* ~ 1.22e+6 Msun; N = M* / 0.5 Msun"
   },
@@ -299,7 +299,7 @@
     "b": -44.89,
     "radiusLy": 14,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 2004749,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -9.42 -> L = 5.01e+5 Lsun x M/L_V ~ 2 -> M* ~ 1.00e+6 Msun; N = M* / 0.5 Msun"
   },
@@ -313,7 +313,7 @@
     "b": 25.24,
     "radiusLy": 70,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 2004749,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -9.42 -> L = 5.01e+5 Lsun x M/L_V ~ 2 -> M* ~ 1.00e+6 Msun; N = M* / 0.5 Msun"
   },
@@ -327,7 +327,7 @@
     "b": -6.74,
     "radiusLy": 5,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 1986369,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -9.41 -> L = 4.97e+5 Lsun x M/L_V ~ 2 -> M* ~ 9.93e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -341,7 +341,7 @@
     "b": -11.25,
     "radiusLy": 7,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 1950114,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -9.39 -> L = 4.88e+5 Lsun x M/L_V ~ 2 -> M* ~ 9.75e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -355,7 +355,7 @@
     "b": -27.31,
     "radiusLy": 10,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 1622034,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -9.19 -> L = 4.06e+5 Lsun x M/L_V ~ 2 -> M* ~ 8.11e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -369,7 +369,7 @@
     "b": 7.32,
     "radiusLy": 6,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 1607163,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -9.18 -> L = 4.02e+5 Lsun x M/L_V ~ 2 -> M* ~ 8.04e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -383,7 +383,7 @@
     "b": 9.38,
     "radiusLy": 11,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 1534829,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -9.13 -> L = 3.84e+5 Lsun x M/L_V ~ 2 -> M* ~ 7.67e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -397,7 +397,7 @@
     "b": 14.81,
     "radiusLy": 11,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 1493001,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -9.1 -> L = 3.73e+5 Lsun x M/L_V ~ 2 -> M* ~ 7.47e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -411,7 +411,7 @@
     "b": -35.77,
     "radiusLy": 12,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 1399781,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -9.03 -> L = 3.50e+5 Lsun x M/L_V ~ 2 -> M* ~ 7.00e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -425,7 +425,7 @@
     "b": 78.71,
     "radiusLy": 22,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 1219158,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.88 -> L = 3.05e+5 Lsun x M/L_V ~ 2 -> M* ~ 6.10e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -439,7 +439,7 @@
     "b": 22.07,
     "radiusLy": 14,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 1185933,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.85 -> L = 2.96e+5 Lsun x M/L_V ~ 2 -> M* ~ 5.93e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -453,7 +453,7 @@
     "b": 46.8,
     "radiusLy": 13,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 1143036,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.81 -> L = 2.86e+5 Lsun x M/L_V ~ 2 -> M* ~ 5.72e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -467,7 +467,7 @@
     "b": 3.8,
     "radiusLy": 4,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 1081583,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.75 -> L = 2.70e+5 Lsun x M/L_V ~ 2 -> M* ~ 5.41e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -481,7 +481,7 @@
     "b": 10.57,
     "radiusLy": 8,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 1071667,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.74 -> L = 2.68e+5 Lsun x M/L_V ~ 2 -> M* ~ 5.36e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -495,7 +495,7 @@
     "b": 79.76,
     "radiusLy": 22,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 1042461,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.71 -> L = 2.61e+5 Lsun x M/L_V ~ 2 -> M* ~ 5.21e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -509,7 +509,7 @@
     "b": -25.75,
     "radiusLy": 9,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 916347,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.57 -> L = 2.29e+5 Lsun x M/L_V ~ 2 -> M* ~ 4.58e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -523,7 +523,7 @@
     "b": 40.91,
     "radiusLy": 11,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 899622,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.55 -> L = 2.25e+5 Lsun x M/L_V ~ 2 -> M* ~ 4.50e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -537,7 +537,7 @@
     "b": -11.19,
     "radiusLy": 8,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 875105,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.52 -> L = 2.19e+5 Lsun x M/L_V ~ 2 -> M* ~ 4.38e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -551,7 +551,7 @@
     "b": 10.22,
     "radiusLy": 12,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 867082,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.51 -> L = 2.17e+5 Lsun x M/L_V ~ 2 -> M* ~ 4.34e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -565,7 +565,7 @@
     "b": -7.55,
     "radiusLy": 10,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 859132,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.5 -> L = 2.15e+5 Lsun x M/L_V ~ 2 -> M* ~ 4.30e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -579,7 +579,7 @@
     "b": 13.27,
     "radiusLy": 10,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 812943,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.44 -> L = 2.03e+5 Lsun x M/L_V ~ 2 -> M* ~ 4.06e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -593,7 +593,7 @@
     "b": -46.25,
     "radiusLy": 7,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 805490,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.43 -> L = 2.01e+5 Lsun x M/L_V ~ 2 -> M* ~ 4.03e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -607,7 +607,7 @@
     "b": 6.94,
     "radiusLy": 8,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 755197,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.36 -> L = 1.89e+5 Lsun x M/L_V ~ 2 -> M* ~ 3.78e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -621,7 +621,7 @@
     "b": 5.76,
     "radiusLy": 6,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 741413,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.34 -> L = 1.85e+5 Lsun x M/L_V ~ 2 -> M* ~ 3.71e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -635,7 +635,7 @@
     "b": -35.03,
     "radiusLy": 6,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 734615,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.33 -> L = 1.84e+5 Lsun x M/L_V ~ 2 -> M* ~ 3.67e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -649,7 +649,7 @@
     "b": 6.78,
     "radiusLy": 13,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 708044,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.29 -> L = 1.77e+5 Lsun x M/L_V ~ 2 -> M* ~ 3.54e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -663,7 +663,7 @@
     "b": -6.68,
     "radiusLy": 8,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 701552,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.28 -> L = 1.75e+5 Lsun x M/L_V ~ 2 -> M* ~ 3.51e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -677,7 +677,7 @@
     "b": 6.76,
     "radiusLy": 5,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 682433,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.25 -> L = 1.71e+5 Lsun x M/L_V ~ 2 -> M* ~ 3.41e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -691,7 +691,7 @@
     "b": 19.46,
     "radiusLy": 6,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 669977,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.23 -> L = 1.67e+5 Lsun x M/L_V ~ 2 -> M* ~ 3.35e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -705,7 +705,7 @@
     "b": 34.86,
     "radiusLy": 8,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 657749,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.21 -> L = 1.64e+5 Lsun x M/L_V ~ 2 -> M* ~ 3.29e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -719,7 +719,7 @@
     "b": -8.02,
     "radiusLy": 15,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 633957,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.17 -> L = 1.58e+5 Lsun x M/L_V ~ 2 -> M* ~ 3.17e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -733,7 +733,7 @@
     "b": -5.58,
     "radiusLy": 10,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 628145,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.16 -> L = 1.57e+5 Lsun x M/L_V ~ 2 -> M* ~ 3.14e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -747,7 +747,7 @@
     "b": 5.43,
     "radiusLy": 8,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 578176,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.07 -> L = 1.45e+5 Lsun x M/L_V ~ 2 -> M* ~ 2.89e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -761,7 +761,7 @@
     "b": 40.31,
     "radiusLy": 10,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 572875,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -8.06 -> L = 1.43e+5 Lsun x M/L_V ~ 2 -> M* ~ 2.86e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -775,7 +775,7 @@
     "b": -9.07,
     "radiusLy": 13,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 527303,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -7.97 -> L = 1.32e+5 Lsun x M/L_V ~ 2 -> M* ~ 2.64e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -789,7 +789,7 @@
     "b": 9.94,
     "radiusLy": 10,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 522468,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -7.96 -> L = 1.31e+5 Lsun x M/L_V ~ 2 -> M* ~ 2.61e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -803,7 +803,7 @@
     "b": 10.71,
     "radiusLy": 7,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 517678,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -7.95 -> L = 1.29e+5 Lsun x M/L_V ~ 2 -> M* ~ 2.59e+5 Msun; N = M* / 0.5 Msun"
   },
@@ -817,7 +817,7 @@
     "b": 41.86,
     "radiusLy": 57,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 64574,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -5.69 -> L = 1.61e+4 Lsun x M/L_V ~ 2 -> M* ~ 3.23e+4 Msun; N = M* / 0.5 Msun"
   },
@@ -831,7 +831,7 @@
     "b": 71.8,
     "radiusLy": 53,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 86708,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -6.01 -> L = 2.17e+4 Lsun x M/L_V ~ 2 -> M* ~ 4.34e+4 Msun; N = M* / 0.5 Msun"
   },
@@ -845,7 +845,7 @@
     "b": 42.19,
     "radiusLy": 89,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 28449,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -4.8 -> L = 7.11e+3 Lsun x M/L_V ~ 2 -> M* ~ 1.42e+4 Msun; N = M* / 0.5 Msun"
   },
@@ -859,7 +859,7 @@
     "b": -41.33,
     "radiusLy": 39,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 38553,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -5.13 -> L = 9.64e+3 Lsun x M/L_V ~ 2 -> M* ~ 1.93e+4 Msun; N = M* / 0.5 Msun"
   },
@@ -873,7 +873,7 @@
     "b": -48.47,
     "radiusLy": 48,
     "note": "This is a globular cluster, a tight ball of very old stars. It orbits far out around the Milky Way.",
-    "source": "Harris (2010 edition, mwgc.dat); distance from Sun R_Sun",
+    "source": "Harris (1996, 2010 edition), mwgc.dat, R_Sun column, for distance. Harris does not publish a per-cluster distance error; the +/-3% shown here is an assumed uncertainty, not a value from that catalog.",
     "starsEstimate": 26672,
     "starsEstimateSource": "Harris (1996, 2010 edition), mwgc.dat, M_V,t = -4.73 -> L = 6.67e+3 Lsun x M/L_V ~ 2 -> M* ~ 1.33e+4 Msun; N = M* / 0.5 Msun"
   }

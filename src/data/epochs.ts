@@ -29,9 +29,13 @@ export const EPOCHS: Epoch[] = [
       'People made simple stone hand axes, a toolmaking style called Acheulean (starting about 1,760,000 years ago)',
       'Early humans in South Africa may have controlled fire, though this is debated (about 1,000,000 years ago)',
       'Other early human relatives lived in Europe and Africa (about 800,000 to 600,000 years ago)',
-      'People in Germany made the oldest known wooden hunting spears (about 300,000 years ago)',
+      'People in Germany made some of the oldest known wooden hunting spears. Scientists are still debating the date: earlier work said about 300,000 years ago, a 2025 reanalysis argues for closer to 200,000 (roughly 200,000 to 300,000 years ago)',
     ],
-    sources: ['Berna et al. 2012 (Wonderwerk)', 'Thieme 1997 (Schoningen spears)'],
+    sources: [
+      'Berna et al. 2012 (Wonderwerk)',
+      'Thieme 1997 (Schoningen spears, original estimate)',
+      'Hutson et al. 2025, Science Advances 11(19) (Schoningen spears, revised younger estimate, contested)',
+    ],
   },
   {
     key: 'sapiens',
@@ -61,10 +65,14 @@ export const EPOCHS: Epoch[] = [
       'People painted detailed animal pictures in a cave in France (about 36,000 years ago)',
       'Humans crossed open water to reach Australia (at least 50,000 years ago)',
       'Dogs began to split off from wolves. Scientists do not agree on the exact time (somewhere between 15,000 and 30,000 years ago)',
-      'Humans crossed into the Americas over or along the Beringia land bridge (at least 16,000 to 20,000 years ago)',
+      'Humans crossed into the Americas over or along the Beringia land bridge (at least 21,000 to 23,000 years ago, based on fossil footprints at White Sands, New Mexico; widely but not universally accepted)',
       'People across Europe carved small figurines and made bone flutes (about 35,000 to 40,000 years ago)',
     ],
-    sources: ['Aubert et al. 2019 (Sulawesi)', 'Frantz et al. 2016 (dog domestication, contested timing)'],
+    sources: [
+      'Aubert et al. 2019 (Sulawesi)',
+      'Frantz et al. 2016 (dog domestication, contested timing)',
+      'Bennett et al. 2021 and Pigati et al. 2023, Science (White Sands footprints, independently reaffirmed)',
+    ],
   },
   {
     key: 'neolithic',
@@ -114,7 +122,7 @@ export const EPOCHS: Epoch[] = [
       'Scientists changed our whole view of the universe, from Copernicus to Newton (about 480 to 340 years ago)',
       'The steam engine and factories changed how goods were made (starting about 255 years ago)',
       'Powered flight, nuclear weapons, and space travel all arrived within about one hundred years (roughly 120 to 55 years ago)',
-      'You can find a full, day-by-day record of this era in src/data/events.ts',
+      'This site tracks that record day by day. Browse the front page or the next 30 days to see it.',
     ],
   },
 ];
@@ -158,9 +166,10 @@ export const PREHISTORIC_MARKERS: PrehistoricMarker[] = [
     note: 'Stone points from South Africa may be spear tips once attached to wooden shafts, an early multi-part weapon.',
   },
   {
-    yearsAgo: 200000,
+    yearsAgo: 233000,
+    uncertainty: 'a 2022 redating of the volcanic ash above the fossils; earlier estimates said about 200,000',
     label: 'Omo Kibish fossils found in Ethiopia',
-    note: 'Early remains of people who looked like us today, found in Ethiopia.',
+    note: 'Early remains of people who looked like us today, found in Ethiopia. At least this old, based on dating the volcanic ash layer above where the fossils were found.',
   },
   {
     yearsAgo: 170000,
@@ -223,15 +232,15 @@ export const PREHISTORIC_MARKERS: PrehistoricMarker[] = [
     note: 'Genetic and bone evidence puts the shift from wolf to dog somewhere in this wide window of time.',
   },
   {
+    yearsAgo: 21000,
+    uncertainty: 'widely but not universally accepted; some researchers still argue for a later date',
+    label: 'Humans reach the Americas',
+    note: 'Fossil footprints at White Sands, New Mexico, dated by two independent methods, put people there by at least 21,000 to 23,000 years ago. Sites such as Monte Verde in Chile confirm a lasting presence by at least 16,000 years ago.',
+  },
+  {
     yearsAgo: 20000,
     label: 'Ice sheets reach their peak size',
     note: 'Ice sheets around the world reach their largest size. Sea levels sit about 120 meters lower than today.',
-  },
-  {
-    yearsAgo: 16000,
-    uncertainty: 'earliest secure dates for human presence in the Americas are debated',
-    label: 'Humans reach the Americas',
-    note: 'Sites such as Monte Verde in Chile show people were already living there by at least this time.',
   },
   {
     yearsAgo: 14500,
@@ -265,7 +274,8 @@ export const PREHISTORIC_MARKERS: PrehistoricMarker[] = [
   },
   {
     yearsAgo: 5400,
+    uncertainty: 'found loose on the surface, not in a dated dig layer; most experts give priority to the securely excavated Uruk tablets instead',
     label: 'Kish tablet inscribed',
-    note: 'An early limestone tablet from Kish, in what is now Iraq, carries some of the earliest known writing.',
+    note: 'An early limestone tablet from Kish, in what is now Iraq, carries symbols that may be some of the earliest known writing, though some scholars call it proto-writing rather than true writing.',
   },
 ];

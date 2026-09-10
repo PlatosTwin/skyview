@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { formatCount, milkyWayTotalStars } from "@/lib/census";
+import { EVENTS } from "@/data/events";
 
 export const metadata: Metadata = {
   title: "Method - Light Horizon",
@@ -8,6 +9,10 @@ export const metadata: Metadata = {
 };
 
 export default function AboutPage() {
+  // Counted from the event list itself so these never drift as events are added.
+  const yearOnlyCount = EVENTS.filter((e) => e.precision === "year").length;
+  const eventCount = EVENTS.length;
+
   return (
     <main className="page-measure flex-1 py-12 pb-24">
       <h1 className="font-display text-3xl md:text-4xl mb-2">Method</h1>
@@ -25,11 +30,18 @@ export default function AboutPage() {
         </p>
         <p>
           When we say a star &ldquo;learns&rdquo; of an event, that is a figure of speech, not a
-          claim that anyone is out there. Nobody is necessarily listening, and Earth does not
-          broadcast. Its light is billions of times fainter than the Sun&rsquo;s, and even from
-          our nearest star neighbors it has never been seen as more than a single faint point.
-          This site is a way to feel the size of light-travel time next to the size of human
-          history. It is not a claim about alien observers.
+          claim that anyone is out there. Nobody is necessarily listening. Earth does not
+          broadcast on purpose, and even the radio and radar signals it has leaked for about a
+          century are far too faint, past a few light-years, for any receiver we can imagine to
+          pick out from the noise.
+        </p>
+        <p>
+          There is a deeper reason it is a figure of speech. The light itself carries no picture
+          of the event. It is the same reflected sunlight and heat Earth was giving off the day
+          before and the day after. Pairing it with a date is a way to measure light-years
+          against human history, not a claim that the moment left a mark on the light. This site
+          is a way to feel the size of light-travel time next to the size of human history. It is
+          not a claim about alien observers.
         </p>
       </Section>
 
@@ -45,6 +57,14 @@ export default function AboutPage() {
           distance light travels between one midnight UTC and the next.
         </p>
         <p>
+          For {yearOnlyCount} of the {eventCount} events on this site, we only know the year
+          an event happened, not the month or day. The page never shows a false day for those
+          events. But the arrival
+          math needs a specific day to work from, so it uses 1 January of that year. That means,
+          for a year-only event, a given star&rsquo;s true arrival day could be off by up to a
+          year.
+        </p>
+        <p>
           That band is about 0.0027 light-years thick, roughly one light-day (the distance light
           travels in a single day). This site&rsquo;s star catalog now comes from two sources, and
           they do not treat distance error the same way. Out to 326 light-years (100 parsecs),
@@ -54,8 +74,11 @@ export default function AboutPage() {
           of Earth&rsquo;s orbit, and each carries a real, published margin of error, shown here as
           a plus-or-minus figure. That margin is typically a small fraction of a light-year: about
           0.08 light-years for a star 100 light-years away, growing to roughly 1.3 light-years by
-          300 light-years, since parallax gets harder to pin down for farther, fainter stars. For
-          the very nearest stars it is much tighter still: Proxima Centauri, the closest star to
+          300 light-years, since parallax gets harder to pin down for farther, fainter stars.
+          That 1.3 light-years is a typical figure, not a ceiling: among Gaia-distance stars near
+          300 light-years, nine out of ten have an error under about 7.7 light-years, and the
+          single worst case is off by about 70.6 light-years, tens of days&rsquo; worth of
+          arrival time. For the very nearest stars it is much tighter still: Proxima Centauri, the closest star to
           the Sun, sits at 4.2465 light-years with a margin of error of about 0.0003 light-years,
           a few hours of light-travel time. Beyond 326 light-years, and for a handful of very
           bright, very close stars that overwhelm Gaia&rsquo;s detectors (Sirius and both stars of
@@ -149,6 +172,22 @@ export default function AboutPage() {
           not reach that far. Most of the galaxy&rsquo;s stars, and nearly all of it past a few
           thousand light-years, are simply missing from both catalogs. An empty patch of sky here
           usually means &ldquo;not in the catalog,&rdquo; not &ldquo;nothing there.&rdquo;
+        </p>
+        <p>
+          GCNS is not perfectly clean. Its own authors estimate that about 9 percent of the stars
+          it lists are probably farther than 326 light-years, mixed in by measurement error, and
+          that it is only about 92 percent complete even for the faintest, coolest dwarf stars it
+          is built to find within that radius. Both figures come from the same paper that built
+          the catalog (Smart et al. 2021, cited below).
+        </p>
+        <p>
+          This site also shows stars in two different places, drawn from catalogs of two
+          different sizes. The day-by-day arrival lists on the front page and the next-30-days
+          page draw from the full, merged catalog described above: 419,695 stars. The 3D sky map
+          draws from a smaller slice of it, 171,952 stars, cut at Gaia magnitude 13 or brighter
+          (fainter stars need more data per point, and the map has to stay a reasonable size to
+          download). So a star can show up in an arrival list on one page and not appear as a
+          point in the sky map.
         </p>
         <p>
           One more difference between the two catalogs: HYG records brightness and color in the
