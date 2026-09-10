@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ArrivalStar } from "@/lib/horizon";
+import { starDeepLinkId, type StarCatalog } from "@/lib/stars";
 import { formatDistance, formatNumber } from "@/lib/format";
 
 /**
@@ -19,17 +20,25 @@ import { formatDistance, formatNumber } from "@/lib/format";
 export function StarList({
   eventId,
   stars,
+  catalog,
   overflowCount,
 }: {
   eventId: string;
   stars: ArrivalStar[];
+  /** The server catalog `stars[].index` was resolved against — needed to
+   * turn that array position into a stable `?star=` id (see `stars.ts`'s
+   * `starDeepLinkId` doc comment: an index alone means nothing once it
+   * crosses into `/sky`'s client-side, smaller catalog). */
+  catalog: StarCatalog;
   overflowCount: number;
 }) {
   return (
     <ul className="star-list flex flex-col gap-1 text-sm text-[color:var(--foreground-dim)]">
       {stars.map((s) => (
         <li key={s.index}>
-          <Link href={`/sky?mode=detail&e=${eventId}&star=${s.index}`}>{s.name}</Link>
+          <Link href={`/sky?mode=detail&e=${eventId}&star=${starDeepLinkId(catalog, s.index)}`}>
+            {s.name}
+          </Link>
           {s.constellation && !s.name.endsWith(s.constellation) ? ` (${s.constellation})` : ""}
           {" — "}
           {formatDistance(s.distLy, s.distErrLy)}

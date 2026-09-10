@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { loadStarsNode } from "@/lib/stars.node";
+import { starDeepLinkId } from "@/lib/stars";
 import { loadRegionsNode } from "@/lib/regions.node";
 import { arrivalsForDay, censusForEvent, epochRanges } from "@/lib/horizon";
 import { jdNowUTC } from "@/lib/time";
@@ -98,6 +99,11 @@ export default function HomePage() {
   const commonEraLy = epochs.find((e) => e.key === "common")!.maxLy;
   const commonEraEstimate = estimateStarsWithin(commonEraLy);
 
+  // For the year-precision disclosure near the arrivals list (3b): counted
+  // from the real data, not hard-coded, so it can't go stale as events.ts
+  // changes.
+  const yearOnlyEventCount = EVENTS.filter((e) => e.precision === "year").length;
+
   return (
     <main className="page-measure flex-1 py-12 pb-24">
       <p className="font-display text-sm uppercase tracking-[0.15em] text-[color:var(--foreground-faint)] mb-3">
@@ -110,6 +116,11 @@ export default function HomePage() {
         A light-year is the distance light travels in one year. So a star 57 light-years away
         is only now seeing what Earth looked like 57 years ago. Below: which stars are seeing a
         historical event today, and what farther objects are seeing from deeper in our past.
+        &ldquo;Seeing&rdquo; is a figure of speech. Nobody is out there.{" "}
+        <Link href="/about" className="underline decoration-[color:var(--hairline-strong)]">
+          More on the method
+        </Link>
+        .
       </p>
 
       <p className="font-display text-lg leading-relaxed mb-14 text-[color:var(--foreground)]">
@@ -122,13 +133,18 @@ export default function HomePage() {
         <h2 className="font-display text-xl mb-1">
           {upcomingDate ? "Upcoming" : "Arrivals today"}
         </h2>
-        <p className="text-xs text-[color:var(--foreground-faint)] mb-4">
+        <p className="text-xs text-[color:var(--foreground-faint)] mb-2">
           The catalog rounds each star&rsquo;s distance, so several stars often share the same
           number. That is why some days list many stars and most days list none. More on{" "}
           <Link href="/about" className="underline decoration-[color:var(--hairline-strong)]">
             the method
           </Link>
           .
+        </p>
+        <p className="text-xs text-[color:var(--foreground-faint)] mb-4">
+          For the {formatNumber(yearOnlyEventCount)} of {formatNumber(EVENTS.length)} events we
+          only know the year of, we use 1 January for this calculation. The true arrival day for
+          a given star could be off by up to a year.
         </p>
         {upcomingDate && (
           <p className="text-sm text-[color:var(--foreground-faint)] mb-6">
@@ -178,7 +194,7 @@ export default function HomePage() {
                     <ul className="flex flex-col gap-1.5 text-sm">
                       {shown.map((s) => (
                         <li key={s.index} className="ar-star">
-                          <Link href={`/sky?mode=detail&e=${event.id}&star=${s.index}`}>
+                          <Link href={`/sky?mode=detail&e=${event.id}&star=${starDeepLinkId(stars, s.index)}`}>
                             {s.name}
                             {s.constellation && !s.name.endsWith(s.constellation) ? ` (${s.constellation})` : ""}
                           </Link>

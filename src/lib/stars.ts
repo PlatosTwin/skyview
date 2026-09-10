@@ -234,3 +234,128 @@ export function displayName(stars: StarCatalog, i: number): string {
   if (gaiaId && gaiaId !== BigInt(0)) return `Gaia DR3 ${gaiaId}`;
   return `HYG ${stars.hygId[i]}`;
 }
+
+/**
+ * A star's position `i` in a distance-sorted array (`stars.dist[i]`, etc.) is
+ * only meaningful within *that one array*. `stars-full.bin` (server, ~420k
+ * stars) and `stars.bin` (client, ~172k stars — every HYG star plus GCNS
+ * stars brighter than G <= 13) are both sorted by distance, but the client
+ * file omits ~248k faint stars, so the two index spaces diverge almost
+ * immediately past the first few dozen entries: index 100 already names a
+ * different star in each file. Putting a raw index in a URL that crosses
+ * that boundary (server-rendered `/` or `/next` linking into client-side
+ * `/sky`) silently highlights an unrelated star.
+ *
+ * `starDeepLinkId`/`parseStarDeepLinkId`/`resolveStarDeepLinkId` instead
+ * carry one of the catalog's own stable identifiers — `hip:<n>`,
+ * `gaia:<source_id>`, or `hyg:<id>` — which name the same star in every
+ * build of every file. The three-way fallback mirrors `displayName`'s tiers
+ * (skipping the proper-name/Bayer/Flamsteed/Gliese lookup, which isn't a
+ * stable machine key): HIP number first (shortest, most recognizable),
+ * then Gaia DR3 `source_id`, then the HYG catalog `id`. Every star has
+ * exactly one of the three fields set to a real value (see the module doc
+ * comment), so this always returns something.
+ */
+export function starDeepLinkId(stars: StarCatalog, i: number): string {
+  const hip = stars.hip[i];
+  if (hip >= 0) return `hip:${hip}`;
+  const gaiaId = stars.gaiaId?.[i];
+  if (gaiaId && gaiaId !== BigInt(0)) return `gaia:${gaiaId}`;
+  return `hyg:${stars.hygId[i]}`;
+}
+
+export type StarDeepLinkId =
+  | { kind: "hip"; value: number }
+  | { kind: "gaia"; value: bigint }
+  | { kind: "hyg"; value: number };
+
+/** Parse a `starDeepLinkId` string (e.g. from a `?star=` URL param) back
+ * into its kind/value pair, or null if it isn't in that form. */
+export function parseStarDeepLinkId(raw: string): StarDeepLinkId | null {
+  const sep = raw.indexOf(":");
+  if (sep < 0) return null;
+  const kind = raw.slice(0, sep);
+  const valueStr = raw.slice(sep + 1);
+  if (kind === "hip" || kind === "hyg") {
+    const value = Number(valueStr);
+    return Number.isFinite(value) ? { kind, value } : null;
+  }
+  if (kind === "gaia") {
+    try {
+      return { kind: "gaia", value: BigInt(valueStr) };
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Maps from each id kind's value to that star's position in one loaded
+ * `StarCatalog`, built once per catalog (see `SkyApp`) so resolving a
+ * deep-linked star is a `Map.get` rather than a linear scan on every
+ * navigation or URL change.
+ */
+export interface StarIdLookup {
+  hip: Map<number, number>;
+  gaia: Map<bigint, number>;
+  hyg: Map<number, number>;
+}
+
+/** Build a `StarIdLookup` for `stars` — O(n) once, not per lookup. */
+export function buildStarIdLookup(stars: StarCatalog): StarIdLookup {
+  const hip = new Map<number, number>();
+  const gaia = new Map<bigint, number>();
+  const hyg = new Map<number, number>();
+  for (let i = 0; i < stars.n; i++) {
+    const h = stars.hip[i];
+    if (h >= 0) hip.set(h, i);
+    const g = stars.gaiaId?.[i];
+    if (g && g !== BigInt(0)) gaia.set(g, i);
+    const hy = stars.hygId[i];
+    if (hy >= 0) hyg.set(hy, i);
+  }
+  return { hip, gaia, hyg };
+}
+
+/**
+ * Resolve a `starDeepLinkId` string against a `StarIdLookup`. Returns null
+ * both when `raw` isn't a well-formed id and — the common real case for a
+ * link minted from the full server catalog — when the star it names is one
+ * of the ~248k faint stars genuinely absent from the client's `stars.bin`
+ * subset. Callers must tell those two apart from context (a malformed id
+ * shouldn't occur from this site's own links) and treat either as "not
+ * drawable here," never as "fall back to some other star."
+ */
+export function resolveStarDeepLinkId(lookup: StarIdLookup, raw: string): number | null {
+  const id = parseStarDeepLinkId(raw);
+  if (!id) return null;
+  switch (id.kind) {
+    case "hip":
+      return lookup.hip.get(id.value) ?? null;
+    case "hyg":
+      return lookup.hyg.get(id.value) ?? null;
+    case "gaia":
+      return lookup.gaia.get(id.value) ?? null;
+  }
+}
+
+/**
+ * Read just the 12-byte header (magic + version + star count) of a stars
+ * bin file via an HTTP Range request, without downloading its multi-MB
+ * body. Used client-side to show the *full* server catalog's size next to
+ * the client subset actually drawn (see HUD's star-count line) — the
+ * honest-disclosure fix for the fact that `stars.bin` is 41% of
+ * `stars-full.bin`. Reads real data instead of hard-coding a count that
+ * would silently go stale the next time the catalog is rebuilt.
+ */
+export async function fetchStarsBinCount(url = "/data/stars-full.bin"): Promise<number> {
+  const res = await fetch(url, { headers: { Range: "bytes=0-11" } });
+  if (!res.ok) throw new Error(`failed to fetch header of ${url}: ${res.status}`);
+  const buf = await res.arrayBuffer();
+  if (buf.byteLength < 12) throw new Error(`${url}: short header (${buf.byteLength} bytes)`);
+  const dv = new DataView(buf);
+  const magic = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
+  if (magic !== MAGIC) throw new Error(`${url}: bad magic "${magic}", expected "${MAGIC}"`);
+  return dv.getUint32(8, true);
+}

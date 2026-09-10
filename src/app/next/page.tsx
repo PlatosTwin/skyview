@@ -60,6 +60,10 @@ export default function NextPage() {
   const days = upcomingArrivals(stars, EVENTS, now, WINDOW_DAYS);
   const countSentence = countSentenceFor(days);
 
+  // For the year-precision disclosure (3b), counted from the real data
+  // rather than hard-coded, same as the landing page.
+  const yearOnlyEventCount = EVENTS.filter((e) => e.precision === "year").length;
+
   const nextPerEvent = nextArrivalPerEvent(stars, EVENTS, now);
   const withNextStar = nextPerEvent.filter((r) => !r.beyondCatalog);
   const beyondCatalog = nextPerEvent.filter((r) => r.beyondCatalog);
@@ -84,15 +88,25 @@ export default function NextPage() {
       <p className="text-[color:var(--foreground-dim)] text-[15px] leading-relaxed mb-14">
         Every historical event&rsquo;s light keeps spreading outward, so it keeps reaching new
         stars in the catalog. {countSentence} The table further down shows when every event next
-        reaches a new star after that.
+        reaches a new star after that. &ldquo;Reaching&rdquo; and &ldquo;catching up&rdquo; are
+        figures of speech. Nobody is out there.{" "}
+        <Link href="/about" className="underline decoration-[color:var(--hairline-strong)]">
+          More on the method
+        </Link>
+        .
       </p>
 
       <section className="mb-16">
         <h2 className="font-display text-xl mb-1">The next 30 days</h2>
-        <p className="text-xs text-[color:var(--foreground-faint)] mb-6">
+        <p className="text-xs text-[color:var(--foreground-faint)] mb-2">
           Grouped by the day a star&rsquo;s catalog distance lines up with an event. Only days
           with at least one arrival are shown. The next few days list each arriving star; farther
           out, each event gets a one-line count and its nearest star instead.
+        </p>
+        <p className="text-xs text-[color:var(--foreground-faint)] mb-6">
+          For the {formatNumber(yearOnlyEventCount)} of {formatNumber(EVENTS.length)} events we
+          only know the year of, we use 1 January for this calculation. The true arrival day for
+          a given star could be off by up to a year.
         </p>
         {days.length === 0 ? (
           <p className="text-[color:var(--foreground-dim)] text-sm">
@@ -117,7 +131,7 @@ export default function NextPage() {
         <p className="text-xs text-[color:var(--foreground-faint)] mb-6">
           For each event, the next catalogued star its light has not reached yet, soonest first.
         </p>
-        {withNextStar.length > 0 && <NextTable rows={withNextStar} now={now} />}
+        {withNextStar.length > 0 && <NextTable rows={withNextStar} stars={stars} now={now} />}
 
         {beyondCatalog.length > 0 && (
           <div className="mt-8">

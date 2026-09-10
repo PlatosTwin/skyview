@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { NextArrival } from "@/lib/horizon";
+import { starDeepLinkId, type StarCatalog } from "@/lib/stars";
 import { estimateStarsWithin, formatCount } from "@/lib/census";
 import { formatDistance, formatMoreEvents, formatNumber, formatUTCDate } from "@/lib/format";
 
@@ -41,7 +42,7 @@ function formatDaysFromNow(target: Date, now: Date): string {
  * events (most of the catalog, for most events) doesn't cost a full row's
  * worth of markup each. `rows` is already sorted soonest-first.
  */
-export function NextTable({ rows, now }: { rows: NextArrival[]; now: Date }) {
+export function NextTable({ rows, stars, now }: { rows: NextArrival[]; stars: StarCatalog; now: Date }) {
   const soonRows = rows.slice(0, MAX_FULL_ROWS);
   const laterRows = rows.slice(MAX_FULL_ROWS);
   const listedLater = laterRows.slice(0, MAX_LATER_LISTED);
@@ -84,7 +85,7 @@ export function NextTable({ rows, now }: { rows: NextArrival[]; now: Date }) {
               <tr key={r.event.id}>
                 <td>{r.event.title}</td>
                 <td>
-                  <Link href={`/sky?mode=detail&e=${r.event.id}&star=${r.star!.index}`}>
+                  <Link href={`/sky?mode=detail&e=${r.event.id}&star=${starDeepLinkId(stars, r.star!.index)}`}>
                     {r.star!.name}
                   </Link>
                 </td>

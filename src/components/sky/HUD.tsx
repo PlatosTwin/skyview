@@ -68,6 +68,7 @@ export default function HUD({
   hazeAvailable,
   epochs,
   starCount,
+  starCountFull,
   onHelp,
   legendCollapsed,
   onLegendCollapsedChange,
@@ -85,7 +86,13 @@ export default function HUD({
   onHazeChange: (on: boolean) => void;
   hazeAvailable: boolean;
   epochs: EpochLegendRow[];
+  /** Exact count of stars actually drawn — the loaded client catalog, stars.bin. */
   starCount: number;
+  /** Exact count in the full server catalog (stars-full.bin), read client-side
+   * via a tiny Range request (see stars.ts's `fetchStarsBinCount`). Null
+   * until that resolves, or if it never does — the label degrades to
+   * describing only `starCount` rather than blocking on it. */
+  starCountFull: number | null;
   onHelp: () => void;
   legendCollapsed: boolean;
   onLegendCollapsedChange: (collapsed: boolean) => void;
@@ -194,7 +201,16 @@ export default function HUD({
             className="flex items-center justify-between gap-2 border-t border-[color:var(--hairline)] pt-2 text-[color:var(--foreground-dim)]"
             title="A faint background layer sampled from a density model of the galaxy, so the disc shape reads as a galaxy even where the star catalog runs out. These points are not real stars. Key: H"
           >
-            <span>Model haze</span>
+            <span>
+              Model haze{" "}
+              {/* Permanent caption, not just a `title` tooltip (which never
+                  fires on touch) or the collapsible "Details" panel below —
+                  this is the one place the "not real stars" disclaimer must
+                  always be visible, per the site's own stated standard. */}
+              <span className="text-[10px] text-[color:var(--foreground-faint)]">
+                (not real stars)
+              </span>
+            </span>
             <button
               onClick={() => onHazeChange(!hazeOn)}
               aria-pressed={hazeOn}
@@ -207,9 +223,11 @@ export default function HUD({
 
         <div
           className="border-t border-[color:var(--hairline)] pt-2 text-[color:var(--foreground-faint)]"
-          title="How many stars this site has real position and distance data for"
+          title="This map only draws the brighter half of the site's full star catalog, to keep the download small. The dimmer half still counts toward every arrival on the Today and Next pages."
         >
-          {starCount.toLocaleString("en-US")} stars in the catalog
+          {starCountFull !== null
+            ? `${starCount.toLocaleString("en-US")} stars drawn here, of ${starCountFull.toLocaleString("en-US")} in the full catalog`
+            : `${starCount.toLocaleString("en-US")} stars drawn here`}
         </div>
       </div>
 

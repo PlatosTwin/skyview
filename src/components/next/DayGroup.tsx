@@ -72,7 +72,12 @@ export function DayGroup({
                 <p className="text-sm text-[color:var(--foreground-dim)] mb-2">
                   {formatCensusLine(census.catalogCount, census.estimate)}
                 </p>
-                <StarList eventId={ev.event.id} stars={ev.stars} overflowCount={ev.overflowCount} />
+                <StarList
+                  eventId={ev.event.id}
+                  stars={ev.stars}
+                  catalog={stars}
+                  overflowCount={ev.overflowCount}
+                />
               </li>
             );
           })}

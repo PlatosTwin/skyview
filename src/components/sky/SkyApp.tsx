@@ -2,7 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { loadStarsBrowser, displayName, shellIndices, type StarCatalog } from "@/lib/stars";
+import {
+  loadStarsBrowser,
+  displayName,
+  shellIndices,
+  buildStarIdLookup,
+  resolveStarDeepLinkId,
+  fetchStarsBinCount,
+  type StarCatalog,
+  type StarIdLookup,
+} from "@/lib/stars";
 import { jdNowUTC, toJD, lightYearsSince } from "@/lib/time";
 import { epochRanges, type ResolvedEpochRange } from "@/lib/horizon";
 import { estimateStarsWithin, estimateStarsInShell } from "@/lib/census";
@@ -64,6 +73,11 @@ export default function SkyApp() {
   const [regions, setRegions] = useState<Region[] | null>(null);
   const [modelHaze, setModelHaze] = useState<ModelHaze | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Full server catalog's star count (stars-full.bin, read via a 12-byte
+  // Range request — see fetchStarsBinCount), next to `stars.n` (the client
+  // subset actually drawn). Null until that tiny fetch resolves; the HUD
+  // falls back to a one-catalog label until then, or forever if it fails.
+  const [fullCatalogCount, setFullCatalogCount] = useState<number | null>(null);
 
   const [mode, setMode] = useState<SkyMode>(() =>
     searchParams.get("mode") === "detail" || searchParams.get("star") ? "detail" : "full",
@@ -92,11 +106,13 @@ export default function SkyApp() {
     const raw = searchParams.get("e");
     return raw ? raw.split(",").filter(Boolean).slice(0, MAX_SELECTED) : [];
   });
-  const [focusStarIndex, setFocusStarIndex] = useState<number | null>(() => {
-    const raw = searchParams.get("star");
-    const n = raw ? parseInt(raw, 10) : NaN;
-    return Number.isFinite(n) ? n : null;
-  });
+  // The raw `?star=` value (a catalog id like "hip:1589", not an array
+  // index — see stars.ts's `starDeepLinkId` doc comment for why passing a
+  // raw index across the server/client catalog boundary was the Critical
+  // bug this fixes). Kept as the id string, not a resolved index, so it
+  // round-trips through the URL untouched and survives a reload even for a
+  // star that turns out not to be in this client catalog at all.
+  const [focusStarId, setFocusStarId] = useState<string | null>(() => searchParams.get("star"));
   const [hover, setHover] = useState<HoverInfo | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [legendCollapsed, setLegendCollapsed] = useState<boolean>(
@@ -117,6 +133,14 @@ export default function SkyApp() {
         if (!cancelled) setStars(s);
       })
       .catch((e) => !cancelled && setLoadError(String(e)));
+    // Best-effort: a 12-byte Range request for the full server catalog's
+    // header, purely for the HUD's honest "drawn here, of N in the full
+    // catalog" line. Never blocks or fails the main catalog load — if it
+    // doesn't resolve (Range unsupported, offline), the HUD just falls back
+    // to describing the one catalog it has.
+    fetchStarsBinCount()
+      .then((n) => !cancelled && setFullCatalogCount(n))
+      .catch(() => {});
     fetch("/data/regions.json")
       .then((r) => r.json())
       .then((r: Region[]) => {
@@ -166,11 +190,29 @@ export default function SkyApp() {
     if (ringsMode !== "flat") params.set("rings", ringsMode);
     if (hazeOn !== (mode === "full")) params.set("haze", hazeOn ? "on" : "off");
     if (selectedIds.length) params.set("e", selectedIds.join(","));
-    if (focusStarIndex !== null) params.set("star", String(focusStarIndex));
+    if (focusStarId !== null) params.set("star", focusStarId);
     const qs = params.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, scale, ringsMode, hazeOn, selectedIds, focusStarIndex, pathname]);
+  }, [mode, scale, ringsMode, hazeOn, selectedIds, focusStarId, pathname]);
+
+  // Built once per loaded catalog (not per render, not per navigation) so
+  // resolving a deep-linked star id is a Map lookup, never a linear scan.
+  const starIdLookup = useMemo<StarIdLookup | null>(
+    () => (stars ? buildStarIdLookup(stars) : null),
+    [stars],
+  );
+
+  // The index `focusStarId` resolves to in *this* (client) catalog, or null
+  // when it doesn't parse or names a star genuinely absent from stars.bin —
+  // one of the ~248k faint stars this site's smaller client catalog omits.
+  // `focusStarNotFound` distinguishes that "not drawable here" case from
+  // "nothing was deep-linked" / "still loading", for the note rendered below.
+  const focusStarIndex = useMemo(() => {
+    if (!focusStarId || !starIdLookup) return null;
+    return resolveStarDeepLinkId(starIdLookup, focusStarId);
+  }, [focusStarId, starIdLookup]);
+  const focusStarNotFound = focusStarId !== null && stars !== null && focusStarIndex === null;
 
   const epochs = useMemo(() => epochRanges(jdNow), [jdNow]);
   const epochSpecs = useMemo(
@@ -281,7 +323,7 @@ export default function SkyApp() {
         setLegendCollapsed((v) => !v);
       } else if (e.key === "Escape") {
         setSelectedIds([]);
-        setFocusStarIndex(null);
+        setFocusStarId(null);
         setHelpOpen(false);
       }
     };
@@ -295,6 +337,27 @@ export default function SkyApp() {
       ? stars.names.named[stars.nameIdx[hover.index]]?.con
       : undefined;
   const hoverEpoch = hover ? epochForDist(hover.distLy, epochs) : null;
+
+  // Plain-English note for a deep-linked star that is real in the full
+  // server catalog but genuinely absent from this smaller client one (see
+  // `focusStarNotFound` above) — shown instead of either failing silently
+  // or, worse, highlighting an unrelated star at the same array position.
+  const focusStarNote = useMemo(() => {
+    if (!focusStarNotFound || !stars) return null;
+    const drawn = stars.n.toLocaleString("en-US");
+    const suffix =
+      fullCatalogCount !== null
+        ? `, out of ${fullCatalogCount.toLocaleString("en-US")} in the site's full catalog`
+        : " of the site's full catalog";
+    return `That star is too faint to draw here. This map only draws ${drawn} stars${suffix}. The event you picked is still selected below.`;
+  }, [focusStarNotFound, stars, fullCatalogCount]);
+
+  // The note above is a `[data-sky-obstacle]` rect like the HUD panels, so
+  // it should push star labels out of the way the same way they do — nudge
+  // the renderer rather than wait for its own periodic obstacle refresh.
+  useEffect(() => {
+    rendererRef.current?.requestLabelRelayout();
+  }, [focusStarNote]);
 
   return (
     <div className="relative flex-1 min-h-0 overflow-hidden">
@@ -327,6 +390,7 @@ export default function SkyApp() {
             hazeAvailable={modelHaze !== null}
             epochs={epochLegend}
             starCount={stars.n}
+            starCountFull={fullCatalogCount}
             onHelp={() => setHelpOpen((v) => !v)}
             legendCollapsed={legendCollapsed}
             onLegendCollapsedChange={setLegendCollapsed}
@@ -342,6 +406,16 @@ export default function SkyApp() {
                 onToggle={toggleEvent}
                 selectedDetails={selectedDetails}
               />
+            </div>
+          )}
+          {mode === "detail" && focusStarNote && (
+            <div className="pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center px-4">
+              <div
+                data-sky-obstacle
+                className="pointer-events-auto max-w-sm rounded border border-[color:var(--hairline)] bg-[color:var(--background)]/90 px-3 py-2 text-center text-xs leading-relaxed text-[color:var(--foreground-dim)] backdrop-blur-sm"
+              >
+                {focusStarNote}
+              </div>
             </div>
           )}
           {hover && (

@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseStarsBin } from "../stars.ts";
-import type { StarsNamesFile } from "../stars.ts";
+import {
+  parseStarsBin,
+  starDeepLinkId,
+  parseStarDeepLinkId,
+  buildStarIdLookup,
+  resolveStarDeepLinkId,
+} from "../stars.ts";
+import type { StarsNamesFile, StarCatalog } from "../stars.ts";
 
 const EMPTY_NAMES: StarsNamesFile = { count: 0, source: "test", built: "test", named: [] };
 
@@ -92,4 +98,94 @@ test("parseStarsBin does not throw on a plain ArrayBuffer (no byteOffset tricker
   const buf = buildStarsBin(2);
   assert.equal(Object.getPrototypeOf(buf), ArrayBuffer.prototype);
   assert.doesNotThrow(() => parseStarsBin(buf, EMPTY_NAMES));
+});
+
+// --- Deep-link id round-trip (the Critical bug fix: SPEC.md 0.1) ---------
+//
+// A star's position in a distance-sorted array is only meaningful within
+// that one array — stars-full.bin (server) and stars.bin (client) diverge
+// almost immediately since the client file omits ~248k faint stars. These
+// tests cover the replacement: a stable catalog id (`hip:n` / `gaia:n` /
+// `hyg:n`) that names the same star in both files, and the lookup used to
+// resolve one against a specific loaded catalog.
+
+/** Minimal StarCatalog fixture with only the fields the id functions read. */
+function makeIdCatalog(rows: { hip: number; hygId: number; gaiaId: bigint }[]): StarCatalog {
+  const n = rows.length;
+  return {
+    n,
+    pos: new Float32Array(3 * n),
+    dist: Float32Array.from(rows, (_, i) => i),
+    distErr: new Float32Array(n).fill(NaN),
+    mag: new Float32Array(n),
+    absmag: new Float32Array(n),
+    ci: new Float32Array(n).fill(NaN),
+    nameIdx: new Int32Array(n).fill(-1),
+    hygId: Int32Array.from(rows, (r) => r.hygId),
+    hip: Int32Array.from(rows, (r) => r.hip),
+    gaiaId: BigInt64Array.from(rows, (r) => r.gaiaId),
+    names: { count: 0, source: "test", built: "test", named: [] },
+  };
+}
+
+test("starDeepLinkId prefers HIP, then Gaia, then HYG id", () => {
+  const catalog = makeIdCatalog([
+    { hip: 1589, hygId: 42, gaiaId: 2877184645833112064n }, // HIP present: wins over both
+    { hip: -1, hygId: -1, gaiaId: 2877184645833112064n }, // GCNS-only: no HIP, no HYG id
+    { hip: -1, hygId: 9907, gaiaId: 0n }, // HYG-only, no Gaia match
+  ]);
+  assert.equal(starDeepLinkId(catalog, 0), "hip:1589");
+  assert.equal(starDeepLinkId(catalog, 1), "gaia:2877184645833112064");
+  assert.equal(starDeepLinkId(catalog, 2), "hyg:9907");
+});
+
+test("parseStarDeepLinkId round-trips every kind and rejects malformed input", () => {
+  assert.deepEqual(parseStarDeepLinkId("hip:1589"), { kind: "hip", value: 1589 });
+  assert.deepEqual(parseStarDeepLinkId("gaia:2877184645833112064"), {
+    kind: "gaia",
+    value: 2877184645833112064n,
+  });
+  assert.deepEqual(parseStarDeepLinkId("hyg:9907"), { kind: "hyg", value: 9907 });
+
+  assert.equal(parseStarDeepLinkId("not-an-id"), null);
+  assert.equal(parseStarDeepLinkId("hip:not-a-number"), null);
+  assert.equal(parseStarDeepLinkId("gaia:not-a-number"), null);
+  assert.equal(parseStarDeepLinkId("moon:1"), null);
+});
+
+test("buildStarIdLookup + resolveStarDeepLinkId resolves each star by its own id", () => {
+  const catalog = makeIdCatalog([
+    { hip: 1589, hygId: 42, gaiaId: 0n },
+    { hip: -1, hygId: -1, gaiaId: 2877184645833112064n },
+    { hip: -1, hygId: 9907, gaiaId: 0n },
+  ]);
+  const lookup = buildStarIdLookup(catalog);
+
+  for (let i = 0; i < catalog.n; i++) {
+    const id = starDeepLinkId(catalog, i);
+    assert.equal(resolveStarDeepLinkId(lookup, id), i);
+  }
+});
+
+test("resolveStarDeepLinkId returns null for a star absent from the loaded catalog", () => {
+  // Mirrors the real "too faint for stars.bin" case: a star that exists in
+  // the full server catalog (and so has a real deep-link id) but was never
+  // loaded into this smaller client one — must resolve to null, not to
+  // whatever unrelated star happens to sit at the same array position.
+  const fullCatalog = makeIdCatalog([
+    { hip: 1589, hygId: 42, gaiaId: 0n },
+    { hip: 70890, hygId: 1, gaiaId: 0n }, // too faint: never makes it into the client subset
+  ]);
+  const idOfFaintStar = starDeepLinkId(fullCatalog, 1);
+
+  const clientCatalog = makeIdCatalog([{ hip: 1589, hygId: 42, gaiaId: 0n }]);
+  const clientLookup = buildStarIdLookup(clientCatalog);
+
+  assert.equal(resolveStarDeepLinkId(clientLookup, idOfFaintStar), null);
+});
+
+test("resolveStarDeepLinkId returns null for a malformed id", () => {
+  const catalog = makeIdCatalog([{ hip: 1589, hygId: 42, gaiaId: 0n }]);
+  const lookup = buildStarIdLookup(catalog);
+  assert.equal(resolveStarDeepLinkId(lookup, "garbage"), null);
 });
