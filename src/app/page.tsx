@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { loadStarsNode } from "@/lib/stars.node";
-import { starDeepLinkId } from "@/lib/stars";
+import { starDeepLinkId, starListLabel, starDescriptor, type StarCatalog } from "@/lib/stars";
 import { loadRegionsNode } from "@/lib/regions.node";
-import { arrivalsForDay, censusForEvent, epochRanges } from "@/lib/horizon";
+import { arrivalsForDay, censusForEvent, epochRanges, type ArrivalStar } from "@/lib/horizon";
 import { jdNowUTC } from "@/lib/time";
 import { estimateStarsInShell, estimateStarsWithin, formatCount } from "@/lib/census";
 import { EVENTS } from "@/data/events";
@@ -20,7 +20,25 @@ import {
 export const revalidate = 3600;
 
 const UPCOMING_WINDOW_DAYS = 14;
-const MAX_STARS_SHOWN = 20;
+
+/**
+ * How many stars an event's shell gets shown outright before the rest fold
+ * into a single collapsed `<details>` disclosure (docs/review-2026-09-09.md Phase 2.1 — the
+ * same "cap the list, disclose the rest" pattern this codebase already uses
+ * for events-per-day and for `NextTable`'s rows past 90, applied one layer
+ * deeper at the per-event star list). 3-5 is the reviewed range; the true
+ * count is never hidden, only the individual rows past this cap.
+ */
+const VISIBLE_STARS_PER_EVENT = 4;
+
+/**
+ * Total stars given a full row per event, visible ones plus the ones inside
+ * the `<details>` combined — a `<details>` element still ships its content
+ * in the HTML (just visually collapsed), so this is what actually bounds
+ * this page's weight, not `VISIBLE_STARS_PER_EVENT` alone. Kept well below
+ * the old flat cap of 20 (see git history).
+ */
+const DETAIL_STARS_PER_EVENT = 8;
 
 /**
  * How many of a day's events get the full title/summary/census-sentence/
@@ -39,24 +57,82 @@ const MAX_FULL_EVENTS_SHOWN = 16;
  */
 const MAX_SUMMARY_EVENTS_SHOWN = 40;
 
+/** A headline split into the parts around its one dynamic number, so the
+ * page can give that number — and only that number — the accent colour
+ * (docs/review-2026-09-09.md Phase 4's "spend the accent on one thing per page"). `count` is
+ * "" for the no-arrivals headline, which has no number to highlight. */
+interface Headline {
+  before: string;
+  count: string;
+  after: string;
+}
+
 /**
  * Factual, date-dependent headline computed from today's actual arrivals
  * (never from the "upcoming" fallback: the headline always describes
  * whether a star's light lines up with an event *today*, even when the page
- * below falls back to showing the next arrival date). Kept short (45
- * characters or under) so it fits on one line at any normal screen width.
+ * below falls back to showing the next arrival date).
+ *
+ * Deliberately terse — no "Light from"/"today" padding, since the date is
+ * already shown as its own line right above the headline — because this
+ * text sits in the page's largest type. A `fontkit`-measured check against
+ * the actual `Newsreader` display font (see the h1's clamp below) found
+ * that this catalog's own worst realistic case — every event sharing a day
+ * (up to `EVENTS.length` "moments"), several thousand stars — is what
+ * decides the largest safe font size, not "today's" typically much shorter
+ * headline. Keeping the wording short here is what buys the larger size.
  */
-function headlineFor(todayArrivals: ReturnType<typeof arrivalsForDay>): string {
+function headlineFor(todayArrivals: ReturnType<typeof arrivalsForDay>): Headline {
   if (todayArrivals.length === 0) {
-    return "No star gets new news from Earth today.";
+    return { before: "No star gets new light.", count: "", after: "" };
   }
   const starCount = todayArrivals.reduce((sum, a) => sum + a.stars.length, 0);
   const starWord = starCount === 1 ? "star" : "stars";
   if (todayArrivals.length === 1) {
     const yearLabel = formatYear(todayArrivals[0].event.year);
-    return `Light from ${yearLabel} reaches ${formatNumber(starCount)} ${starWord} today.`;
+    return { before: `Light from ${yearLabel} reaches `, count: formatNumber(starCount), after: ` ${starWord}.` };
   }
-  return `Light from ${formatNumber(todayArrivals.length)} moments reaches ${formatNumber(starCount)} ${starWord} today.`;
+  return {
+    before: `Light from ${formatNumber(todayArrivals.length)} moments reaches `,
+    count: formatNumber(starCount),
+    after: ` ${starWord}.`,
+  };
+}
+
+/** One star row: name (or, for a star with no proper/Bayer/Flamsteed/Gliese
+ * name, a short readable stand-in built from a plain colour word —
+ * spectral type where the star has one, the B-V colour index otherwise —
+ * and its position-derived constellation — see `starListLabel`), distance,
+ * and a plain-language heat+colour descriptor in place of a raw code like
+ * "K2V" (`starDescriptor`, same spectral-type-first/ci-fallback). The
+ * original catalog id, when the label replaced one, isn't repeated
+ * elsewhere on the row (no `title` attribute) — it's still the `?star=`
+ * value the link itself carries, and this row repeats often enough across a
+ * busy day's events that a per-row attribute's weight, doubled again in the
+ * RSC payload this static page ships, isn't worth paying for every row. */
+function StarRow({ stars, eventId, s }: { stars: StarCatalog; eventId: string; s: ArrivalStar }) {
+  const { label, secondary } = starListLabel(s.name, s.constellation, s.spectralType, s.ci);
+  // Suppressed when `secondary` is set (the label is the "an unnamed
+  // orange star..." stand-in, which already states the colour word) — the
+  // ~98.4% of stars with no real spectral type would otherwise carry the
+  // same colour information twice on the same row (once from the ci
+  // fallback in the label, again here), a real per-row weight cost with no
+  // new information for the reader. Named/Bayer/Flamsteed/Gliese stars keep
+  // it: their label never states a colour, so this is the only place one
+  // appears.
+  const descriptor = secondary ? null : starDescriptor(s.spectralType, s.ci);
+  return (
+    <li className="ar-star">
+      <Link href={`/sky?mode=detail&e=${eventId}&star=${starDeepLinkId(stars, s.index)}`}>
+        {label}
+        {!secondary && s.constellation && !s.name.endsWith(s.constellation) ? ` (${s.constellation})` : ""}
+      </Link>
+      <span>
+        {formatDistance(s.distLy, s.distErrLy)}
+        {descriptor ? ` · ${descriptor}` : ""}
+      </span>
+    </li>
+  );
 }
 
 export default function HomePage() {
@@ -109,10 +185,15 @@ export default function HomePage() {
       <p className="font-display text-sm uppercase tracking-[0.15em] text-[color:var(--foreground-faint)] mb-3">
         {formatUTCDate(now)}
       </p>
-      <h1 className="font-display leading-tight mb-5 text-[clamp(1.75rem,4vw,2rem)]">
-        {headline}
+      {/* Sized so the worst realistic headline (see headlineFor's doc
+          comment) still fits on one line at desktop width — verified
+          against the actual display font's glyph metrics, not guessed. */}
+      <h1 className="font-display leading-tight mb-5 text-[clamp(1.625rem,4vw,2.25rem)]">
+        {headline.before}
+        {headline.count && <span style={{ color: "var(--accent)" }}>{headline.count}</span>}
+        {headline.after}
       </h1>
-      <p className="text-[color:var(--foreground-dim)] text-[15px] leading-relaxed mb-8">
+      <p className="text-lg leading-relaxed mb-8 text-[color:var(--foreground)]">
         A light-year is the distance light travels in one year. So a star 57 light-years away
         is only now seeing what Earth looked like 57 years ago. Below: which stars are seeing a
         historical event today, and what farther objects are seeing from deeper in our past.
@@ -125,8 +206,8 @@ export default function HomePage() {
 
       <p className="font-display text-lg leading-relaxed mb-14 text-[color:var(--foreground)]">
         Since the first written records, about 5,000 years ago, Earth&rsquo;s light has reached{" "}
-        {formatCount(writtenRecordsEstimate.estimate)} stars. Since the Common Era began, it has
-        reached {formatCount(commonEraEstimate.estimate)} stars.
+        {formatCount(writtenRecordsEstimate.estimate)} stars. Since the Common Era (roughly the
+        last 2,000 years) began, it has reached {formatCount(commonEraEstimate.estimate)} stars.
       </p>
 
       <section className="mb-16">
@@ -141,10 +222,14 @@ export default function HomePage() {
           </Link>
           .
         </p>
-        <p className="text-xs text-[color:var(--foreground-faint)] mb-4">
+        <p className="text-xs text-[color:var(--foreground-faint)] mb-2">
           For the {formatNumber(yearOnlyEventCount)} of {formatNumber(EVENTS.length)} events we
           only know the year of, we use 1 January for this calculation. The true arrival day for
           a given star could be off by up to a year.
+        </p>
+        <p className="text-xs text-[color:var(--foreground-faint)] mb-4">
+          A distance written as, say, 1,234 ± 56 ly uses &ldquo;±&rdquo; to mean give or take: 56
+          light-years either way is the catalog&rsquo;s stated margin of error.
         </p>
         {upcomingDate && (
           <p className="text-sm text-[color:var(--foreground-faint)] mb-6">
@@ -164,52 +249,64 @@ export default function HomePage() {
         ) : (
           <>
             {/* Shared classes for the arrivals list, reused across up to
-                MAX_FULL_EVENTS_SHOWN events and MAX_STARS_SHOWN stars each,
-                instead of repeating the same Tailwind utility strings on
-                every row (a cost that also duplicates into the RSC payload
-                for this static, hourly-revalidated page). */}
+                MAX_FULL_EVENTS_SHOWN events and their star lists, instead of
+                repeating the same Tailwind utility strings on every row (a
+                cost that also duplicates into the RSC payload for this
+                static, hourly-revalidated page). The event summary renders
+                at full brightness and the star rows dim, deliberately
+                inverted from how this used to read: a human-readable
+                sentence should outshine a list of catalog rows underneath
+                it, not the other way around. */}
             <style>{`
               .ar-head{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;margin-bottom:.25rem}
               .ar-head span{flex-shrink:0;font-size:.875rem;color:var(--foreground-faint);font-variant-numeric:tabular-nums}
-              .ar-star{display:flex;align-items:baseline;justify-content:space-between;gap:1rem}
-              .ar-star a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+              .ar-star{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;color:var(--foreground-dim)}
+              .ar-star a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--foreground-dim)}
               .ar-star a:hover{text-decoration:underline}
               .ar-star span{flex-shrink:0;color:var(--foreground-faint);font-variant-numeric:tabular-nums}
+              .ar-more summary{cursor:pointer}
             `}</style>
             <ul className="flex flex-col">
               {fullArrivals.map(({ event, stars: starsInShell }) => {
-                const shown = starsInShell.slice(0, MAX_STARS_SHOWN);
+                const shown = starsInShell.slice(0, VISIBLE_STARS_PER_EVENT);
+                const extra = starsInShell.slice(shown.length, DETAIL_STARS_PER_EVENT);
                 const remaining = starsInShell.length - shown.length;
+                const hiddenBeyondDetail = remaining - extra.length;
                 const census = censusForEvent(stars, event, jdNow);
                 return (
                   <li key={event.id} className="border-t hairline py-5">
                     <div className="ar-head">
-                      <h3 className="font-display text-lg">{event.title}</h3>
+                      <h3 className="font-display text-lg text-[color:var(--foreground)]">{event.title}</h3>
                       <span>{formatEventDate(event)}</span>
                     </div>
-                    <p className="text-sm text-[color:var(--foreground-dim)] mb-2">{event.summary}</p>
+                    <p className="text-sm text-[color:var(--foreground)] mb-2">{event.summary}</p>
                     <p className="text-sm text-[color:var(--foreground-dim)] mb-3">
                       {formatCensusLine(census.catalogCount, census.estimate)}
                     </p>
                     <ul className="flex flex-col gap-1.5 text-sm">
                       {shown.map((s) => (
-                        <li key={s.index} className="ar-star">
-                          <Link href={`/sky?mode=detail&e=${event.id}&star=${starDeepLinkId(stars, s.index)}`}>
-                            {s.name}
-                            {s.constellation && !s.name.endsWith(s.constellation) ? ` (${s.constellation})` : ""}
-                          </Link>
-                          <span>
-                            {formatDistance(s.distLy, s.distErrLy)}
-                            {s.spectralType ? ` · ${s.spectralType}` : ""}
-                          </span>
-                        </li>
+                        <StarRow key={s.index} stars={stars} eventId={event.id} s={s} />
                       ))}
+                      {remaining > 0 && (
+                        <li className="ar-more">
+                          <details>
+                            <summary className="text-xs text-[color:var(--foreground-faint)]">
+                              and {formatNumber(remaining)} more
+                            </summary>
+                            <ul className="flex flex-col gap-1.5 mt-2">
+                              {extra.map((s) => (
+                                <StarRow key={s.index} stars={stars} eventId={event.id} s={s} />
+                              ))}
+                            </ul>
+                            {hiddenBeyondDetail > 0 && (
+                              <p className="mt-2 text-xs text-[color:var(--foreground-faint)]">
+                                and {formatNumber(hiddenBeyondDetail)} more
+                              </p>
+                            )}
+                          </details>
+                        </li>
+                      )}
                     </ul>
-                    {remaining > 0 && (
-                      <p className="mt-2 text-xs text-[color:var(--foreground-faint)]">
-                        and {formatNumber(remaining)} more
-                      </p>
-                    )}
                   </li>
                 );
               })}
@@ -278,6 +375,18 @@ export default function HomePage() {
                         .join(". ")}. ${epoch.headline}`
                     : epoch.headline}
                 </p>
+                {epoch.knows.length > 0 && (
+                  <details className="mt-2">
+                    <summary className="cursor-pointer text-xs text-[color:var(--foreground-faint)]">
+                      What this era knows, in plain terms
+                    </summary>
+                    <ul className="mt-2 flex flex-col gap-1.5 text-sm text-[color:var(--foreground-dim)] list-disc pl-4">
+                      {epoch.knows.map((k, i) => (
+                        <li key={i}>{k}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </li>
             );
           })}

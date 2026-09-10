@@ -6,6 +6,15 @@ import {
   parseStarDeepLinkId,
   buildStarIdLookup,
   resolveStarDeepLinkId,
+  isBareCatalogLabel,
+  spectralColorLabel,
+  spectralDescriptor,
+  bvColorLabel,
+  bvDescriptor,
+  starColorLabel,
+  starDescriptor,
+  unnamedStarDescription,
+  starListLabel,
 } from "../stars.ts";
 import type { StarsNamesFile, StarCatalog } from "../stars.ts";
 
@@ -188,4 +197,139 @@ test("resolveStarDeepLinkId returns null for a malformed id", () => {
   const catalog = makeIdCatalog([{ hip: 1589, hygId: 42, gaiaId: 0n }]);
   const lookup = buildStarIdLookup(catalog);
   assert.equal(resolveStarDeepLinkId(lookup, "garbage"), null);
+});
+
+// --- Unnamed-star readable labels (docs/review-2026-09-09.md Phase 2 / catalog-id-wall fix) --
+//
+// `displayName` still falls back to a bare "HIP n" / "Gaia DR3 n" / "HYG n"
+// for a star with no proper name, Bayer, Flamsteed or Gliese designation.
+// These helpers turn that bare id into something a reader can hold in their
+// head, without losing the id itself.
+
+test("isBareCatalogLabel recognizes all three displayName fallback tiers", () => {
+  assert.equal(isBareCatalogLabel("HIP 1589"), true);
+  assert.equal(isBareCatalogLabel("Gaia DR3 2877184645833112064"), true);
+  assert.equal(isBareCatalogLabel("HYG 9907"), true);
+});
+
+test("isBareCatalogLabel rejects real names and designations", () => {
+  assert.equal(isBareCatalogLabel("Sirius"), false);
+  assert.equal(isBareCatalogLabel("Alpha Centauri"), false);
+  assert.equal(isBareCatalogLabel("61 Cygni"), false);
+  assert.equal(isBareCatalogLabel("Gliese 710"), false);
+  // A name that merely contains a fallback-shaped substring must not match
+  // the whole-string pattern.
+  assert.equal(isBareCatalogLabel("HIP 1589 B"), false);
+});
+
+test("spectralColorLabel maps main-sequence classes to plain colour words", () => {
+  assert.equal(spectralColorLabel("K2V"), "orange");
+  assert.equal(spectralColorLabel("B5IV"), "blue-white");
+  assert.equal(spectralColorLabel("G2V"), "yellow");
+  assert.equal(spectralColorLabel("M4V"), "red");
+});
+
+test("spectralColorLabel returns null for missing or unrecognized codes", () => {
+  assert.equal(spectralColorLabel(undefined), null);
+  assert.equal(spectralColorLabel(""), null);
+  assert.equal(spectralColorLabel("DA2"), null); // white dwarf, not glossed
+});
+
+test("spectralDescriptor pairs a heat word with the colour", () => {
+  assert.equal(spectralDescriptor("K2V"), "cooler orange");
+  assert.equal(spectralDescriptor("B5IV"), "hot blue-white");
+  assert.equal(spectralDescriptor(undefined), null);
+});
+
+test("unnamedStarDescription builds a readable stand-in from constellation and spectral type", () => {
+  assert.equal(unnamedStarDescription("Cygnus", "K2V"), "an unnamed orange star in Cygnus");
+  assert.equal(unnamedStarDescription(undefined, "B5IV"), "an unnamed blue-white star");
+  assert.equal(unnamedStarDescription("Orion", undefined), "an unnamed star in Orion");
+  assert.equal(unnamedStarDescription(undefined, undefined), "an unnamed star");
+});
+
+test("starListLabel passes named stars through untouched", () => {
+  assert.deepEqual(starListLabel("Sirius", "Canis Major", "A1V"), { label: "Sirius" });
+});
+
+test("starListLabel replaces a bare id with a readable description and keeps the id as secondary", () => {
+  assert.deepEqual(starListLabel("Gaia DR3 2877184645833112064", "Cygnus", "K2V"), {
+    label: "an unnamed orange star in Cygnus",
+    secondary: "Gaia DR3 2877184645833112064",
+  });
+  assert.deepEqual(starListLabel("HIP 1589", undefined, undefined), {
+    label: "an unnamed star",
+    secondary: "HIP 1589",
+  });
+});
+
+// --- B-V colour index fallback (the 98.4%-of-stars-have-no-spectral-type
+// fix: docs/review-2026-09-09.md's task brief) -----------------------------
+//
+// Boundaries per `BV_BUCKETS`' doc comment in stars.ts: <0.0 blue-white,
+// 0.0-0.3 white, 0.3-0.6 yellow-white, 0.6-0.9 yellow, 0.9-1.4 orange,
+// >=1.4 red.
+
+test("bvColorLabel maps B-V colour index to the conventional main-sequence colour words", () => {
+  assert.equal(bvColorLabel(-0.2), "blue-white");
+  assert.equal(bvColorLabel(0.0), "white"); // boundary belongs to the upper bucket
+  assert.equal(bvColorLabel(0.15), "white");
+  assert.equal(bvColorLabel(0.3), "yellow-white");
+  assert.equal(bvColorLabel(0.45), "yellow-white");
+  assert.equal(bvColorLabel(0.6), "yellow");
+  assert.equal(bvColorLabel(0.65), "yellow"); // the Sun
+  assert.equal(bvColorLabel(0.9), "orange");
+  assert.equal(bvColorLabel(1.1), "orange");
+  assert.equal(bvColorLabel(1.4), "red");
+  assert.equal(bvColorLabel(1.8), "red");
+});
+
+test("bvColorLabel returns null for missing or NaN colour index", () => {
+  assert.equal(bvColorLabel(undefined), null);
+  assert.equal(bvColorLabel(NaN), null);
+});
+
+test("bvDescriptor pairs a heat word with the B-V-derived colour", () => {
+  assert.equal(bvDescriptor(1.1), "cooler orange");
+  assert.equal(bvDescriptor(-0.2), "hot blue-white");
+  assert.equal(bvDescriptor(undefined), null);
+});
+
+test("starColorLabel prefers a real spectral type over the B-V fallback", () => {
+  // K2V's spectral-type colour is "orange", same as bvColorLabel(1.1) here,
+  // so use a case where they'd disagree to prove which one wins: an O/B
+  // star (spectral type says "blue"/"blue-white") with a ci value that
+  // would, read alone, fall in the "white" bucket.
+  assert.equal(starColorLabel("O5V", 0.1), "blue");
+  assert.equal(starColorLabel("B5IV", 0.1), "blue-white");
+});
+
+test("starColorLabel falls back to ci when there is no spectral type", () => {
+  assert.equal(starColorLabel(undefined, 1.1), "orange");
+  assert.equal(starColorLabel("", -0.1), "blue-white");
+});
+
+test("starColorLabel returns null when neither spectral type nor a usable ci is available", () => {
+  assert.equal(starColorLabel(undefined, undefined), null);
+  assert.equal(starColorLabel(undefined, NaN), null);
+  assert.equal(starColorLabel("DA2", NaN), null); // white dwarf spectral type isn't glossed either
+});
+
+test("starDescriptor mirrors starColorLabel's spectral-type-first, ci-fallback preference", () => {
+  assert.equal(starDescriptor("K2V", 0.1), "cooler orange");
+  assert.equal(starDescriptor(undefined, 1.1), "cooler orange");
+  assert.equal(starDescriptor(undefined, undefined), null);
+});
+
+test("unnamedStarDescription falls back to the B-V colour index when there is no spectral type", () => {
+  assert.equal(unnamedStarDescription("Cygnus", undefined, 1.1), "an unnamed orange star in Cygnus");
+  assert.equal(unnamedStarDescription(undefined, undefined, -0.2), "an unnamed blue-white star");
+  assert.equal(unnamedStarDescription("Orion", undefined, NaN), "an unnamed star in Orion");
+});
+
+test("starListLabel replaces a bare id using the B-V colour index when there is no spectral type", () => {
+  assert.deepEqual(starListLabel("Gaia DR3 2877184645833112064", "Cygnus", undefined, 1.1), {
+    label: "an unnamed orange star in Cygnus",
+    secondary: "Gaia DR3 2877184645833112064",
+  });
 });

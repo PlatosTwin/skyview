@@ -1,4 +1,5 @@
 import { formatCount, type CensusEstimate } from "./census";
+import { starListLabel } from "./stars";
 
 const MONTHS = [
   "January",
@@ -100,12 +101,28 @@ export function formatArrivalSummaryLine(
   title: string,
   year: number,
   starCount: number,
-  nearest: { name: string; distLy: number; distErrLy: number | null } | null,
+  nearest: {
+    name: string;
+    distLy: number;
+    distErrLy: number | null;
+    constellation?: string;
+    spectralType?: string;
+    ci?: number;
+  } | null,
 ): string {
   const starWord = starCount === 1 ? "star" : "stars";
   const base = `${title}, ${formatYear(year)}: ${formatNumber(starCount)} ${starWord}`;
   if (!nearest) return base;
-  return `${base}, nearest ${nearest.name} at ${formatDistance(nearest.distLy, nearest.distErrLy)}`;
+  // `nearest.name` came from `displayName`, which falls back to a bare
+  // catalog id ("Gaia DR3 2877184645833112064") for a star with no proper
+  // name/Bayer/Flamsteed/Gliese designation — not something a reader can
+  // hold in their head. `starListLabel` swaps that for a short readable
+  // stand-in built from spectral type (or, failing that, the B-V colour
+  // index) and constellation; the raw id itself isn't shown here (this is a
+  // one-line compact summary), but it is never lost — it's still what the
+  // star's own deep link resolves to.
+  const { label } = starListLabel(nearest.name, nearest.constellation, nearest.spectralType, nearest.ci);
+  return `${base}, nearest ${label} at ${formatDistance(nearest.distLy, nearest.distErrLy)}`;
 }
 
 /** "and 4 more events" / "and 1 more event" — the event-level counterpart to the existing per-star "and N more". */
