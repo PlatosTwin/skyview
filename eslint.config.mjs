@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Agent worktrees carry their own .next build output. Without this a
+    // stray worktree makes repo-wide lint fail on generated code.
+    ".claude/**",
   ]),
 ]);
 

@@ -3,7 +3,7 @@ import { formatCount, milkyWayTotalStars } from "@/lib/census";
 import { EVENTS } from "@/data/events";
 
 export const metadata: Metadata = {
-  title: "Method - Light Horizon",
+  title: "How we know - Light Horizon",
   description:
     "How this site works: the light-year math, the star catalog, the calendar rules, and where the numbers should not be trusted too far.",
 };
@@ -15,7 +15,11 @@ export default function AboutPage() {
 
   return (
     <main className="page-measure flex-1 py-12 pb-24">
-      <h1 className="font-display text-3xl md:text-4xl mb-2">Method</h1>
+      {/* Deliberately quieter than the landing page h1. This is the
+          reference page; the day's arrivals are the headline event. */}
+      <h1 className="font-display text-[clamp(1.75rem,3vw,2.25rem)] leading-tight mb-2">
+        How we know
+      </h1>
       <p className="text-[color:var(--foreground-dim)] mb-10">
         What this site works out, where the numbers come from, and where you should not trust
         them too far.

@@ -43,22 +43,25 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 function SiteHeader() {
   return (
     <header className="border-b hairline">
-      <div className="page-measure flex items-center justify-between py-4 text-sm">
+      <div className="page-measure flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4 text-sm">
         <Link href="/" className="font-display text-base tracking-wide">
           Light Horizon
         </Link>
-        <nav className="flex items-center gap-6 text-[color:var(--foreground-dim)]">
+        {/* Labels say what the page is, not what it is called. "Sky" gave no
+            hint that it opens a heavy 3D map, and "Method" is the word a
+            general reader skips. Wraps rather than crowding on a phone. */}
+        <nav className="flex flex-wrap items-center justify-end gap-x-5 gap-y-1 text-[color:var(--foreground-dim)]">
           <Link href="/" className="hover:text-[color:var(--foreground)] transition-colors">
             Today
           </Link>
           <Link href="/next" className="hover:text-[color:var(--foreground)] transition-colors">
-            Next
+            Next 30 days
           </Link>
           <Link href="/sky" className="hover:text-[color:var(--foreground)] transition-colors">
-            Sky
+            Sky map
           </Link>
           <Link href="/about" className="hover:text-[color:var(--foreground)] transition-colors">
-            Method
+            How we know
           </Link>
         </nav>
       </div>
