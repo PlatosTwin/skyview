@@ -14,7 +14,8 @@ import {
   type StarsNamesFile,
 } from "@/lib/stars";
 import { jdNowUTC, toJD, lightYearsSince, yearStarIsSeeing, type SeenYear } from "@/lib/time";
-import { epochRanges, type ResolvedEpochRange, type ArrivalStar } from "@/lib/horizon";
+import { starListLabel } from "@/lib/stars";
+import { epochRanges, arrivalStarAt, type ResolvedEpochRange, type ArrivalStar } from "@/lib/horizon";
 import { estimateStarsWithin, estimateStarsInShell } from "@/lib/census";
 import { EVENTS } from "@/data/events";
 import SkyCanvas from "./SkyCanvas";
@@ -75,21 +76,6 @@ function epochForDist(dist: number, epochs: ResolvedEpochRange[]): string | null
   return null;
 }
 
-/** Builds the same shape horizon.ts's `arrivalsForDay` constructs per star,
- * for one arbitrary index (that file doesn't export a standalone per-index
- * helper) — used for the star-selection card (Task 1). */
-function starInfoFromIndex(stars: StarCatalog, i: number): ArrivalStar {
-  const nameIdx = stars.nameIdx[i];
-  const named = nameIdx >= 0 ? stars.names.named[nameIdx] : undefined;
-  return {
-    index: i,
-    name: displayName(stars, i),
-    distLy: stars.dist[i],
-    distErrLy: Number.isNaN(stars.distErr[i]) ? null : stars.distErr[i],
-    constellation: named?.con,
-    spectralType: named?.spect,
-  };
-}
 
 /** Task 1b: the nearest event (by light-travel radius) to a clicked star's
  * own distance, if any lands within the "arriving now" / "recently arrived"
@@ -455,7 +441,7 @@ export default function SkyApp() {
   // tooltip fields are derived above.
   const selectedStarInfo = useMemo<ArrivalStar | null>(() => {
     if (!selectedStar || !stars) return null;
-    return starInfoFromIndex(stars, selectedStar.index);
+    return arrivalStarAt(stars, selectedStar.index);
   }, [selectedStar, stars]);
 
   // Task 1c: honestly widens to a year range when this star's own catalogued
@@ -522,7 +508,7 @@ export default function SkyApp() {
     }
     if (selectedStarInfo && selectedStarYear) {
       parts.push(
-        `Selected star: ${selectedStarInfo.name}, about ${selectedStarInfo.distLy.toFixed(1)} light-years away, seeing Earth around ${selectedStarYear.year}.`,
+        `Selected star: ${starListLabel(selectedStarInfo.name, selectedStarInfo.constellation, selectedStarInfo.spectralType, selectedStarInfo.ci).label}, about ${selectedStarInfo.distLy.toFixed(1)} light-years away, seeing Earth around ${selectedStarYear.year}.`,
       );
     }
     return parts.join(" ");

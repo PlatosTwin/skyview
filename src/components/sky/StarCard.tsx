@@ -1,6 +1,7 @@
 "use client";
 
 import type { ArrivalStar } from "@/lib/horizon";
+import { starListLabel } from "@/lib/stars";
 import type { SeenYear } from "@/lib/time";
 import type { EventWithRadius } from "./DetailPanel";
 
@@ -45,6 +46,15 @@ export default function StarCard({
 }) {
   const hasRange = year.yearLow !== null && year.yearHigh !== null;
 
+  // Same readable label the arrivals lists use, so a star is described the
+  // same way whether you meet it on the landing page or here in the sky.
+  const { label: readableName, secondary: catalogId } = starListLabel(
+    star.name,
+    star.constellation,
+    star.spectralType,
+    star.ci,
+  );
+
   // Some catalogued stars carry a distance error so small (a fraction of a
   // light-year) that rounding it to the same precision as the distance
   // itself would print "give or take about 0 light-years" — a technically
@@ -53,8 +63,8 @@ export default function StarCard({
   const formattedErr = star.distErrLy && star.distErrLy > 0 ? formatLy(star.distErrLy) : null;
   const errIsNegligible = formattedErr === null || formattedErr.startsWith("0 ");
   const distanceLine = errIsNegligible
-    ? `${star.name} is about ${formatLy(star.distLy)} away.`
-    : `${star.name} is about ${formatLy(star.distLy)} away, give or take about ${formattedErr}.`;
+    ? `${readableName} is about ${formatLy(star.distLy)} away.`
+    : `${readableName} is about ${formatLy(star.distLy)} away, give or take about ${formattedErr}.`;
 
   const yearLine = hasRange
     ? `Light reaching it right now left Earth sometime between ${formatYear(year.yearLow!)} and ${formatYear(year.yearHigh!)}. This star's distance isn't measured precisely enough to pin down a single year.`
@@ -70,11 +80,18 @@ export default function StarCard({
     <div
       data-sky-obstacle
       role="dialog"
-      aria-label={`About ${star.name}`}
+      aria-label={`About ${readableName}`}
       className="pointer-events-auto fixed inset-x-4 bottom-16 z-20 rounded border border-[color:var(--hairline-strong)] bg-[color:var(--background-raised)]/95 p-3 text-xs shadow-lg backdrop-blur-sm md:inset-x-auto md:right-4 md:bottom-4 md:w-80"
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="text-sm font-medium text-[color:var(--foreground)]">{star.name}</div>
+        <div className="text-sm font-medium text-[color:var(--foreground)]">
+          {readableName}
+          {catalogId && (
+            <span className="ml-2 text-[11px] font-normal text-[color:var(--foreground-faint)]">
+              {catalogId}
+            </span>
+          )}
+        </div>
         <button
           onClick={onClose}
           aria-label="Dismiss this star's card"
@@ -83,10 +100,10 @@ export default function StarCard({
           ✕
         </button>
       </div>
-      {(star.constellation || star.spectralType) && (
+      {catalogId === undefined && (star.constellation || star.spectralType) && (
         <div className="mt-0.5 text-[11px] text-[color:var(--foreground-faint)]">
           {star.constellation}
-          {star.constellation && star.spectralType ? " · " : ""}
+          {star.constellation && star.spectralType ? " \u00b7 " : ""}
           {star.spectralType}
         </div>
       )}

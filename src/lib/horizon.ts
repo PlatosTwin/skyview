@@ -63,23 +63,34 @@ export function arrivalsForDay(
     if (si >= ei) continue;
 
     const starsInShell: ArrivalStar[] = [];
-    for (let i = si; i < ei; i++) {
-      const nameIdx = stars.nameIdx[i];
-      const named = nameIdx >= 0 ? stars.names.named[nameIdx] : undefined;
-      starsInShell.push({
-        index: i,
-        name: displayName(stars, i),
-        distLy: stars.dist[i],
-        distErrLy: Number.isNaN(stars.distErr[i]) ? null : stars.distErr[i],
-        constellation: constellationForGalacticPosition(stars.pos[i * 3], stars.pos[i * 3 + 1], stars.pos[i * 3 + 2]) ?? named?.con,
-        spectralType: named?.spect,
-        ci: stars.ci[i],
-      });
-    }
+    for (let i = si; i < ei; i++) starsInShell.push(arrivalStarAt(stars, i));
     results.push({ event, stars: starsInShell });
   }
 
   return results;
+}
+
+/**
+ * Builds the `ArrivalStar` record for one catalog index. Single source of
+ * truth: the arrivals list, the upcoming list and the sky view's star card
+ * all go through here, so constellation and colour can never drift apart
+ * between views (they did once, when the sky view kept its own copy that
+ * still read constellation from `stars-names.json`).
+ */
+export function arrivalStarAt(stars: StarCatalog, i: number): ArrivalStar {
+  const nameIdx = stars.nameIdx[i];
+  const named = nameIdx >= 0 ? stars.names.named[nameIdx] : undefined;
+  return {
+    index: i,
+    name: displayName(stars, i),
+    distLy: stars.dist[i],
+    distErrLy: Number.isNaN(stars.distErr[i]) ? null : stars.distErr[i],
+    constellation:
+      constellationForGalacticPosition(stars.pos[i * 3], stars.pos[i * 3 + 1], stars.pos[i * 3 + 2]) ??
+      named?.con,
+    spectralType: named?.spect,
+    ci: stars.ci[i],
+  };
 }
 
 export interface EventCensus {
@@ -243,17 +254,7 @@ export function nextArrivalPerEvent(
     const guess = new Date(fromDate.getTime() + deltaDays * 86400000);
     const arrivalDate = snapToArrivalDay(jdEvent, distLy, guess);
 
-    const nameIdx = stars.nameIdx[idx];
-    const named = nameIdx >= 0 ? stars.names.named[nameIdx] : undefined;
-    const star: ArrivalStar = {
-      index: idx,
-      name: displayName(stars, idx),
-      distLy,
-      distErrLy: Number.isNaN(stars.distErr[idx]) ? null : stars.distErr[idx],
-      constellation: constellationForGalacticPosition(stars.pos[idx * 3], stars.pos[idx * 3 + 1], stars.pos[idx * 3 + 2]) ?? named?.con,
-      spectralType: named?.spect,
-      ci: stars.ci[idx],
-    };
+    const star = arrivalStarAt(stars, idx);
 
     return { event, star, arrivalDate, beyondCatalog: false, currentRadiusLy };
   });
